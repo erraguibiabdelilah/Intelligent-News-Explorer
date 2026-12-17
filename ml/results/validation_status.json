@@ -1,0 +1,14 @@
+{
+  "technical_passed": true,
+  "dataset": "sh0416/ag_news",
+  "test_samples": 7600,
+  "model_count": 3,
+  "functional_tests_passed": 13,
+  "recommendation_review": {
+    "complete": false,
+    "annotated_rows": 0,
+    "total_rows": 40
+  },
+  "complementary_models_executed": true,
+  "validated_at_utc": "2026-12-17T16:28:46.990735+00:00"
+}

@@ -1,0 +1,9 @@
+profile,method,returned,annotated,Precision@5
+P1,tfidf,5,0,
+P1,word2vec,5,0,
+P2,tfidf,5,0,
+P2,word2vec,5,0,
+P3,tfidf,5,0,
+P3,word2vec,5,0,
+P4,tfidf,5,0,
+P4,word2vec,5,0,

@@ -1,0 +1,2 @@
+Train,Test,Accuracy,Precision (macro),Recall (macro),F1 (macro)
+10000,2000,0.85,0.8497447294512471,0.85,0.8495994063215995

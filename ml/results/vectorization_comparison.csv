@@ -1,0 +1,4 @@
+Method,Training samples,Testing samples,Number of features
+Bag of Words,119817,7600,20000
+TF-IDF,119817,7600,20000
+Word2Vec,119817,7600,100

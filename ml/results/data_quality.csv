@@ -1,0 +1,16 @@
+,count
+preprocessed_cache_reused,False
+train_initial,120000
+train_exact_duplicates,0
+test_initial,7600
+test_exact_duplicates,0
+train_empty,0
+test_empty,0
+train_conflicting_rows,44
+train_duplicates_or_empty_or_conflicts_removed,173
+train_test_overlap_removed,10
+train_empty_after_nlp,0
+test_empty_after_nlp,0
+processed_text_overlap_distinct,28
+train_final,119817
+test_final,7600

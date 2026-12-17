@@ -1,0 +1,14 @@
+test,status
+Classification et prétraitement cohérents : World,PASS
+Classification et prétraitement cohérents : Sports,PASS
+Classification et prétraitement cohérents : Business,PASS
+Classification et prétraitement cohérents : Sci/Tech,PASS
+Recommandation + filtrage + JSON (tfidf),PASS
+Similarité hors article source (tfidf),PASS
+Recommandation + filtrage + JSON (word2vec),PASS
+Similarité hors article source (word2vec),PASS
+Classification de texte vide,PASS
+Identifiant inconnu,PASS
+Nombre de recommandations invalide,PASS
+Recommandation vide correctement traitée (tfidf),PASS
+Recommandation vide correctement traitée (word2vec),PASS

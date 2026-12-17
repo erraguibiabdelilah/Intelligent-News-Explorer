@@ -1,0 +1,54 @@
+{
+  "python_version": "3.13.18",
+  "dataset": "sh0416/ag_news",
+  "train_count": 119817,
+  "test_count": 7600,
+  "class_mapping": {
+    "1": "World",
+    "2": "Sports",
+    "3": "Business",
+    "4": "Sci/Tech"
+  },
+  "max_features": 20000,
+  "word2vec": {
+    "vector_size": 100,
+    "window": 5,
+    "min_count": 5,
+    "sg": 1,
+    "epochs": 10,
+    "workers": 1,
+    "seed": 42
+  },
+  "deployment_classifier": "TF-IDF + MultinomialNB (alpha=1.0)",
+  "quality_checks": {
+    "preprocessed_cache_reused": false,
+    "train_initial": 120000,
+    "train_exact_duplicates": 0,
+    "test_initial": 7600,
+    "test_exact_duplicates": 0,
+    "train_empty": 0,
+    "test_empty": 0,
+    "train_conflicting_rows": 44,
+    "train_duplicates_or_empty_or_conflicts_removed": 173,
+    "train_test_overlap_removed": 10,
+    "train_empty_after_nlp": 0,
+    "test_empty_after_nlp": 0,
+    "processed_text_overlap_distinct": 28,
+    "train_final": 119817,
+    "test_final": 7600
+  },
+  "versions": {
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scipy": "1.16.3",
+    "scikit-learn": "1.6.1",
+    "nltk": "3.10.4",
+    "gensim": "4.4.0",
+    "joblib": "1.6.0",
+    "pyarrow": "23.0.1",
+    "huggingface_hub": "1.33.0",
+    "fsspec": "2026.6.0",
+    "matplotlib": "3.10.0",
+    "seaborn": "0.13.2"
+  }
+}

@@ -1,0 +1,5 @@
+category,Train,Test,Train (%),Test (%)
+World,30000,1900,25.0,25.0
+Sports,30000,1900,25.0,25.0
+Business,30000,1900,25.0,25.0
+Sci/Tech,30000,1900,25.0,25.0
