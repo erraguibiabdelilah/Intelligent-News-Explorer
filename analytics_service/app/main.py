@@ -74,7 +74,9 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         try:
             return repository.insert(event)
         except sqlite3.IntegrityError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
+            # Database error text can contain implementation details. Keep the
+            # response generic and expose only the expected conflict status.
+            raise HTTPException(status_code=409, detail="Analytics event conflicts with existing data.") from error
         except (OSError, sqlite3.Error) as error:
             raise HTTPException(status_code=503, detail="Analytics database is unavailable.") from error
 
