@@ -1,4 +1,5 @@
 import type { ArticleCategory } from '../types/article'
+import { trimTrailingSlashes } from '../utils/strings'
 
 export interface MlArticle {
   id: string
@@ -28,7 +29,7 @@ export class MlApiRecommendationProvider implements RecommendationProvider {
   private readonly fetcher: typeof fetch
 
   constructor(baseUrl?: string, fetcher: typeof fetch = globalThis.fetch.bind(globalThis)) {
-    this.baseUrl = baseUrl?.trim().replace(/\/+$/, '') || null
+    this.baseUrl = (baseUrl ? trimTrailingSlashes(baseUrl.trim()) : '') || null
     this.fetcher = fetcher
   }
 

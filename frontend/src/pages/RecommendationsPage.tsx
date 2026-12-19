@@ -8,6 +8,7 @@ import { demoArticles } from '../data/demoArticles'
 import { getRecommendations } from '../services/recommendationService'
 import { mlRecommendationProvider, recommendationProviderMode, type MlArticle } from '../services/mlRecommendationProvider'
 import type { Article } from '../types/article'
+import { createClientId } from '../utils/clientId'
 
 export function RecommendationsPage() {
   const { interests, isLoading: profileLoading, error: profileError, reload } = useUserProfile()
@@ -100,7 +101,7 @@ export function RecommendationsPage() {
 
 function MlRecommendationCard({ article, onOpen }: { article: MlArticle; onOpen: (article: MlArticle) => void }) {
   const cardRef = useRef<HTMLElement>(null)
-  const recommendationId = useMemo(() => createRecommendationId(), [])
+  const recommendationId = useMemo(() => createClientId('rec'), [])
   const sent = useRef(false)
   const details = useMemo(() => ({ article_id: article.id, category_id: article.category, recommendation_id: recommendationId, metadata: { content_mode: 'real', provider: 'ml' } }), [article.category, article.id, recommendationId])
 
@@ -168,10 +169,6 @@ function reloadMl(interests: readonly import('../types/article').ArticleCategory
   setLoading(true)
   setError(null)
   void mlRecommendationProvider.getRecommendations(interests).then(setArticles).catch((error: unknown) => setError(error instanceof Error ? error.message : 'Une erreur inconnue a empêché le chargement ML.')).finally(() => setLoading(false))
-}
-
-function createRecommendationId() {
-  return globalThis.crypto?.randomUUID?.() ?? `rec-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
 function EditIcon() { return <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m3 11.8-.5 2.2 2.2-.5L13 5.2 10.8 3 3 11.8Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"/><path d="m9.8 4 2.2 2.2" stroke="currentColor" strokeWidth="1.2"/></svg> }

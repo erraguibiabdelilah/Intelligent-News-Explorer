@@ -1,3 +1,6 @@
+import { createClientId } from '../utils/clientId'
+import { trimTrailingSlashes } from '../utils/strings'
+
 export type AnalyticsEventType =
   | 'page_view'
   | 'article_view'
@@ -56,7 +59,7 @@ export class AnalyticsClient {
     this.fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis)
     this.timeoutMs = options.timeoutMs ?? 3000
     this.now = options.now ?? (() => new Date())
-    this.createId = options.createId ?? createAnonymousId
+    this.createId = options.createId ?? (() => createClientId('session'))
   }
 
   getSessionId(): string {
@@ -148,7 +151,7 @@ export class AnalyticsClient {
 }
 
 function normalizeIngestUrl(baseUrl?: string) {
-  const normalizedBase = baseUrl?.trim().replace(/\/+$/, '')
+  const normalizedBase = baseUrl ? trimTrailingSlashes(baseUrl.trim()) : ''
   return normalizedBase ? `${normalizedBase}/api/analytics/events` : null
 }
 
@@ -158,9 +161,4 @@ function getSessionStorage(): SessionStorageAdapter | null {
   } catch {
     return null
   }
-}
-
-function createAnonymousId() {
-  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
-  return `session-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }

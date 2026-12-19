@@ -1,3 +1,5 @@
+import { trimTrailingSlashes } from '../utils/strings'
+
 export type AnalyticsContentMode = 'demo' | 'real' | 'mixed' | 'unknown'
 
 export interface AnalyticsPeriod {
@@ -66,7 +68,7 @@ export class AnalyticsApi {
   private readonly fetcher: typeof fetch
 
   constructor(baseUrl?: string, fetcher: typeof fetch = globalThis.fetch.bind(globalThis)) {
-    const normalizedUrl = baseUrl?.trim().replace(/\/+$/, '')
+    const normalizedUrl = baseUrl ? trimTrailingSlashes(baseUrl.trim()) : ''
     this.baseUrl = normalizedUrl || null
     this.fetcher = fetcher
   }

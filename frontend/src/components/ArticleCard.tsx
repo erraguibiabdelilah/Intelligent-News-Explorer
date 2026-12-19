@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { trackRecommendationClick, trackRecommendationImpression } from '../analytics/tracking'
+import { createClientId } from '../utils/clientId'
 import type { Article } from '../types/article'
 
 interface ArticleCardProps {
@@ -22,7 +23,7 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
     const element = articleCardRef.current
     if (!isRecommendation || !element || typeof IntersectionObserver === 'undefined') return
     const observedElement = element
-    const recommendationId = createRecommendationId()
+    const recommendationId = createClientId('rec')
     recommendationIdRef.current = recommendationId
 
     function sendImpressionIfVisible(isIntersecting: boolean) {
@@ -65,7 +66,7 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
 
   function handleOpen() {
     const recommendationId = isRecommendation
-      ? recommendationIdRef.current ?? createRecommendationId()
+      ? recommendationIdRef.current ?? createClientId('rec')
       : null
     if (recommendationId && !recommendationIdRef.current) recommendationIdRef.current = recommendationId
     if (recommendationId) {
@@ -107,11 +108,6 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
     </article>
   )
 }
-function createRecommendationId() {
-  return globalThis.crypto?.randomUUID?.()
-    ?? `rec-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
 function ClockIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
