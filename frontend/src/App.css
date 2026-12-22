@@ -58,6 +58,8 @@ a { color: inherit; }
 .breadcrumb strong { color: #3a4b4b; font-weight: 600; }
 .topbar-status { display: flex; align-items: center; gap: 8px; color: #71807d; font-size: 10px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #5eaa84; box-shadow: 0 0 0 3px #e6f2e9; }
+.topbar-status--demo .status-dot { background: #d3a44a; box-shadow: 0 0 0 3px #f6eedb; }
+.demo-card--live .demo-card__spark { font-size: 13px; }
 .page-content { flex: 1; width: 100%; max-width: 1480px; margin: 0 auto; padding: 47px 48px 35px; }
 .site-footer { display: flex; justify-content: space-between; gap: 16px; padding: 17px 48px 19px; border-top: 1px solid #e8edeb; color: #9ba5a3; font-size: 9px; }
 .footer-dot { padding: 0 4px; color: #c1cac6; }
