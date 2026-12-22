@@ -34,7 +34,7 @@ Le contrat complet est figé dans `openapi.json`.
 
 ## Brancher le frontend (voir `INTEGRATION_FRONTEND.md`)
 
-Recommandations et articles similaires : aucune modification du frontend, seulement `VITE_RECOMMENDATION_PROVIDER=ml` et `ML_API_PROXY_TARGET=http://127.0.0.1:8001`. Revue de presse : `press-review-frontend.patch`.
+Recommandations et articles similaires : aucune modification du frontend, seulement `VITE_RECOMMENDATION_PROVIDER=ml` et `ML_API_PROXY_TARGET=http://127.0.0.1:8001`. Revue de presse : mode `api` ajouté au frontend (voir `INTEGRATION_FRONTEND.md`).
 
 ## Agent : ce qui est garanti par le code (pas par le modèle)
 

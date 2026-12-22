@@ -31,15 +31,15 @@ ML_API_PROXY_TARGET=http://127.0.0.1:8001
 ## 5. À savoir
 - Un résumé LLM prend ~10 s par article : 5 articles ≈ 45 s. Délai du client : 180 s. `resume_llm: false` donne une revue instantanée (1re phrase de l'article).
 - Les dates sont ignorées (AG News n'a pas de dates) ; articles sans image ni source autre que « AG News ».
-- `npm run test:frontend` échoue sous Node 25 (`ERR_MODULE_NOT_FOUND` sur des imports sans extension) avec ou sans ce patch : problème préexistant à voir avec Irafan.
+- `npm run test:frontend` échoue sous Node 25 (`ERR_MODULE_NOT_FOUND` sur des imports sans extension) avec ou sans ces modifications : problème préexistant à voir avec Irafan.
 
 ## Évaluation de l'agent par l'utilisateur (énoncé §3.1)
 
 L'énoncé demande que « lancement, appel d'outil, évaluation par l'utilisateur » alimentent Web Analytics. Les deux premiers l'étaient déjà ; l'évaluation ajoute :
 
-- **Service Analytics** (`analytics-agent-feedback.patch`, à appliquer avec `git apply` depuis `erraguibi_repo`) : nouveau type d'événement `agent_feedback` (`metadata.rating` = `useful` ou `not_useful`), indicateur `GET /api/analytics/agent-feedback` (utile, pas utile, total, satisfaction en %). Le schéma SQLite passe en version 2 : au démarrage, une base existante en version 1 est migrée automatiquement (la table est reconstruite, les événements sont conservés).
-- **Frontend** (inclus dans `press-review-frontend.patch`) : boutons « Utile / Pas utile » sous la revue de presse (mode API seulement), qui envoient l'événement avec le `request_id` de l'exécution ; carte « Satisfaction agent » sur le dashboard (affichée seulement si le service l'expose).
+- **Service Analytics** (commit « analytics » de la branche) : nouveau type d'événement `agent_feedback` (`metadata.rating` = `useful` ou `not_useful`), indicateur `GET /api/analytics/agent-feedback` (utile, pas utile, total, satisfaction en %). Le schéma SQLite passe en version 2 : au démarrage, une base existante en version 1 est migrée automatiquement (la table est reconstruite, les événements sont conservés).
+- **Frontend** (commit « frontend » de la branche) : boutons « Utile / Pas utile » sous la revue de presse (mode API seulement), qui envoient l'événement avec le `request_id` de l'exécution ; carte « Satisfaction agent » sur le dashboard (affichée seulement si le service l'expose).
 - **Backend** : `POST /api/agent/feedback` pour les clients qui n'utilisent pas le frontend ; `request_id` ajouté à la réponse de `/api/press-review`.
 
-Ordre : appliquer les deux patchs, redémarrer le service Analytics (la migration se fait au démarrage), puis le frontend.
+Ordre : fusionner la branche, redémarrer le service Analytics (la migration se fait au démarrage), puis le frontend.
 
