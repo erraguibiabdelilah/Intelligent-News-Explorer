@@ -17,6 +17,7 @@ cd erraguibi_repo\frontend; npm ci; npm run dev
 VITE_ANALYTICS_API_URL=http://127.0.0.1:8001/analytics
 VITE_RECOMMENDATION_PROVIDER=ml
 VITE_PRESS_REVIEW_PROVIDER=api
+VITE_ARTICLES_PROVIDER=api
 VITE_ML_API_URL=/ml-api
 ML_API_PROXY_TARGET=http://127.0.0.1:8001
 ```
@@ -43,3 +44,5 @@ L'énoncé demande que « lancement, appel d'outil, évaluation par l'utilisateu
 
 Ordre : fusionner la branche, redémarrer le service Analytics (la migration se fait au démarrage), puis le frontend.
 
+## Explorer branché sur le corpus AG News
+Avec `VITE_ARTICLES_PROVIDER=api`, la page Explorer lit les 119 817 articles via `GET /api/articles` (recherche serveur : `mode=all` pour tous les mots, `mode=phrase` pour l'expression exacte ; filtre par catégorie ; pagination). Le panneau de détail affiche les articles similaires TF-IDF (`GET /api/articles/{id}/similar`) et le dashboard Analytics affiche le titre des articles du corpus. Le corpus n'a ni date ni source structurée : les filtres de source et de date et le tri par date sont masqués dans ce mode, la source est déduite du texte (« Reuters - … »). Sans cette variable, les articles de démonstration restent affichés.
