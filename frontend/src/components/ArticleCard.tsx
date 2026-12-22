@@ -13,11 +13,10 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
   const articleCardRef = useRef<HTMLElement>(null)
   const impressionSentRef = useRef(false)
   const recommendationIdRef = useRef<string | null>(null)
-  const publishedDate = new Intl.DateTimeFormat('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(article.publishedAt))
+  const publishedDate = article.publishedAt
+    ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(article.publishedAt))
+    : null
+  const contentMode = article.id.startsWith('ag_') ? 'real' : 'demo'
 
   useEffect(() => {
     const element = articleCardRef.current
@@ -34,7 +33,7 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
         article_id: article.id,
         category_id: article.category,
         recommendation_id: recommendationId,
-        metadata: { content_mode: 'demo' },
+        metadata: { content_mode: contentMode },
       }).then((result) => {
         if (result.status === 'sent') impressionSentRef.current = true
       })
@@ -62,7 +61,7 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
       document.removeEventListener('visibilitychange', checkAfterTabVisibilityChange)
       recommendationIdRef.current = null
     }
-  }, [article.category, article.id, isRecommendation])
+  }, [article.category, article.id, contentMode, isRecommendation])
 
   function handleOpen() {
     const recommendationId = isRecommendation
@@ -74,7 +73,7 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
         article_id: article.id,
         category_id: article.category,
         recommendation_id: recommendationId,
-        metadata: { content_mode: 'demo' },
+        metadata: { content_mode: contentMode },
       })
     }
     onOpen(article)
@@ -92,7 +91,7 @@ export function ArticleCard({ article, onOpen, isRecommendation = false }: Artic
         <div className="article-meta">
           <span>{article.source}</span>
           <span aria-hidden="true" className="meta-dot">·</span>
-          <time dateTime={article.publishedAt}>{publishedDate}</time>
+          {publishedDate ? <time dateTime={article.publishedAt}>{publishedDate}</time> : <span>Corpus AG News</span>}
         </div>
         <h3>{article.title}</h3>
         <p>{article.summary}</p>

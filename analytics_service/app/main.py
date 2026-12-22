@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from .config import get_database_path
 from .analytics_models import (
+    AgentFeedbackResponse,
     AnalyticsOverviewResponse,
     PopularArticlesResponse,
     PopularCategoriesResponse,
@@ -147,6 +148,23 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         _validate_period(start_date, end_date)
         try:
             return AnalyticsRepository(request.app.state.database_path).recommendations(start_date, end_date)
+        except (OSError, sqlite3.Error) as error:
+            raise HTTPException(status_code=503, detail="Analytics database is unavailable.") from error
+
+    @app.get(
+        "/api/analytics/agent-feedback",
+        response_model=AgentFeedbackResponse,
+        tags=["analytics indicators"],
+        summary="Return user ratings of the LLM agent (useful / not useful) and satisfaction",
+    )
+    def agent_feedback_analytics(
+        request: Request,
+        start_date: date | None = Query(default=None, description="Inclusive UTC calendar date."),
+        end_date: date | None = Query(default=None, description="Inclusive UTC calendar date."),
+    ) -> AgentFeedbackResponse:
+        _validate_period(start_date, end_date)
+        try:
+            return AnalyticsRepository(request.app.state.database_path).agent_feedback(start_date, end_date)
         except (OSError, sqlite3.Error) as error:
             raise HTTPException(status_code=503, detail="Analytics database is unavailable.") from error
 

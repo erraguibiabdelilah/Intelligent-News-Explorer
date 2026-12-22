@@ -138,6 +138,26 @@ class AnalyticsRepository:
             ],
         }
 
+    def agent_feedback(self, start_date: date | None = None, end_date: date | None = None) -> dict[str, Any]:
+        where, parameters = _filters(start_date, end_date)
+        with database_connection(self.database_path) as connection:
+            row = connection.execute(
+                f"""SELECT
+                    COALESCE(SUM(json_extract(metadata_json, '$.rating') = 'useful'), 0) AS useful,
+                    COALESCE(SUM(json_extract(metadata_json, '$.rating') = 'not_useful'), 0) AS not_useful
+                FROM analytics_events
+                WHERE {where} AND event_type = 'agent_feedback' AND json_valid(metadata_json)""",
+                parameters,
+            ).fetchone()
+        useful, not_useful = row["useful"], row["not_useful"]
+        total = useful + not_useful
+        return _period(start_date, end_date) | {
+            "useful": useful,
+            "not_useful": not_useful,
+            "total": total,
+            "satisfaction_percent": round(useful * 100.0 / total, 2) if total else 0.0,
+        }
+
 
 def _filters(start_date: date | None, end_date: date | None) -> tuple[str, tuple[str, ...]]:
     conditions = [

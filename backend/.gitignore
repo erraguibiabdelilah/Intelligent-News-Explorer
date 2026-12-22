@@ -1,0 +1,9 @@
+.venv/
+.pip_tmp/
+nltk_data/
+__pycache__/
+*.pyc
+.env
+data/*.parquet
+data/analytics.db
+data/agent_log.jsonl

@@ -139,3 +139,26 @@ def test_complete_interaction_journey_is_stored_in_order(tmp_path):
             ("journey-session",),
         )]
     assert stored_types == [event["event_type"] for event in journey]
+
+
+def test_agent_feedback_is_stored_and_summarised(tmp_path):
+    app = create_app(tmp_path / "feedback.db")
+    base = {"timestamp": "2026-12-15T12:00:00Z", "event_type": "agent_feedback"}
+
+    with TestClient(app) as client:
+        empty = client.get("/api/analytics/agent-feedback").json()
+        for number, rating in enumerate(["useful", "useful", "useful", "not_useful"]):
+            response = client.post(
+                "/api/analytics/events",
+                json={**base, "session_id": f"s{number}", "metadata": {"rating": rating, "request_id": f"r{number}"}},
+            )
+            assert response.status_code == 201
+        refused = client.post(
+            "/api/analytics/events", json={**base, "session_id": "s9", "metadata": {"rating": "meh"}}
+        )
+        summary = client.get("/api/analytics/agent-feedback").json()
+
+    assert empty["total"] == 0 and empty["satisfaction_percent"] == 0.0
+    assert refused.status_code == 422
+    assert (summary["useful"], summary["not_useful"], summary["total"]) == (3, 1, 4)
+    assert summary["satisfaction_percent"] == 75.0

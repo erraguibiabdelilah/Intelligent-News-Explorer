@@ -14,6 +14,8 @@ export interface PressReviewSection {
 }
 
 export interface PressReview {
+  /** Identifiant de l'exécution de l'agent (mode API) : relie l'évaluation de l'utilisateur au journal de l'agent. */
+  requestId?: string
   generatedAt: string
   criteria: PressReviewCriteria
   sections: PressReviewSection[]

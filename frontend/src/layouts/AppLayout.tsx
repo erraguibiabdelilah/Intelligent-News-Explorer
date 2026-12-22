@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { trackEvent } from '../analytics/tracking'
+import { connectedSourcesLabel, hasConnectedSource, sectionDataStatus } from '../services/dataSources'
 
 export function AppLayout() {
   const location = useLocation()
@@ -21,6 +22,7 @@ export function AppLayout() {
         : location.pathname.startsWith('/press-review')
           ? 'Revue de presse'
         : 'Explorer'
+  const dataStatus = sectionDataStatus(location.pathname)
 
   return (
     <div className="app-shell">
@@ -60,18 +62,28 @@ export function AppLayout() {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="demo-card">
-            <span className="demo-card__spark">✳</span>
-            <div>
-              <strong>Mode démonstration</strong>
-              <p>Articles fictifs pour explorer l’interface.</p>
+          {hasConnectedSource ? (
+            <div className="demo-card demo-card--live">
+              <span className="demo-card__spark">◉</span>
+              <div>
+                <strong>Corpus AG News</strong>
+                <p>{connectedSourcesLabel()} connectés.</p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="demo-card">
+              <span className="demo-card__spark">✳</span>
+              <div>
+                <strong>Mode démonstration</strong>
+                <p>Articles fictifs pour explorer l’interface.</p>
+              </div>
+            </div>
+          )}
           <div className="workspace-user">
             <div className="user-avatar" aria-hidden="true">G3</div>
             <div className="workspace-user__text">
               <strong>Groupe 3</strong>
-              <span>Projet universitaire</span>
+              <span>FST Marrakech · NLP</span>
             </div>
             <span className="online-dot" aria-label="En ligne" />
           </div>
@@ -81,14 +93,14 @@ export function AppLayout() {
       <div className="main-column">
         <header className="topbar">
           <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-separator">/</span><strong>{currentSection}</strong></div>
-          <div className="topbar-status"><span className="status-dot" /> Données de démonstration</div>
+          <div className={`topbar-status${dataStatus.live ? '' : ' topbar-status--demo'}`}><span className="status-dot" /> {dataStatus.label}</div>
         </header>
         <main className="page-content">
           <Outlet />
         </main>
         <footer className="site-footer">
           <span>Newsroom <span className="footer-dot">·</span> Explorateur d’actualités intelligentes</span>
-          <span>Contenu fictif — corpus AG News complet non chargé</span>
+          <span>{hasConnectedSource ? `Corpus AG News (historique) — ${connectedSourcesLabel()}` : 'Contenu fictif — corpus AG News complet non chargé'}</span>
         </footer>
       </div>
     </div>

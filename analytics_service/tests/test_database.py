@@ -33,7 +33,7 @@ def test_initialize_database_creates_table_indexes_and_schema_version(database_p
     assert "idx_analytics_article_timestamp" in indexes
     assert "idx_analytics_category_timestamp" in indexes
     assert "uq_recommendation_event_once" in indexes
-    assert version == 1
+    assert version == 2
 
 
 def test_database_rejects_invalid_event_type_and_missing_article_id(database_path):
@@ -97,3 +97,50 @@ def test_event_category_is_constrained(database_path):
                 """INSERT INTO analytics_events (event_id, session_id, event_type, timestamp, category_id)
                    VALUES ('bad-category', 'session-1', 'category_click', '2026-12-15T12:00:00Z', 'Politics')"""
             )
+
+
+OLD_V1_SCHEMA = """
+CREATE TABLE analytics_events (
+    event_id TEXT PRIMARY KEY NOT NULL,
+    session_id TEXT NOT NULL,
+    event_type TEXT NOT NULL CHECK (event_type IN ('page_view', 'article_view', 'category_click',
+        'category_view', 'recommendation_impression', 'recommendation_click', 'search',
+        'profile_update', 'digest_generated')),
+    timestamp TEXT NOT NULL,
+    article_id TEXT, category_id TEXT, recommendation_id TEXT, page_path TEXT, metadata_json TEXT
+);
+PRAGMA user_version = 1;
+"""
+
+
+def test_v1_database_is_migrated_and_keeps_its_events(tmp_path):
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as connection:
+        connection.executescript(OLD_V1_SCHEMA)
+        connection.execute(
+            "INSERT INTO analytics_events (event_id, session_id, event_type, timestamp, page_path) "
+            "VALUES ('old-1', 's1', 'page_view', '2026-12-15T12:00:00Z', '/')"
+        )
+    connection.close()
+
+    initialize_database(path)
+
+    with sqlite3.connect(path) as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert connection.execute("SELECT COUNT(*) FROM analytics_events").fetchone()[0] == 1
+        connection.execute(
+            "INSERT INTO analytics_events (event_id, session_id, event_type, timestamp, metadata_json) "
+            "VALUES ('new-1', 's1', 'agent_feedback', '2026-12-15T12:01:00Z', '{\"rating\": \"useful\"}')"
+        )
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    connection.close()
+    assert "analytics_events_v1" not in tables
+
+
+def test_agent_feedback_requires_a_valid_rating():
+    with pytest.raises(ValidationError):
+        event(event_type=EventType.AGENT_FEEDBACK, article_id=None)
+    with pytest.raises(ValidationError):
+        event(event_type=EventType.AGENT_FEEDBACK, article_id=None, metadata={"rating": "great"})
+    ok = event(event_type=EventType.AGENT_FEEDBACK, article_id=None, metadata={"rating": "not_useful"})
+    assert ok.metadata["rating"] == "not_useful"

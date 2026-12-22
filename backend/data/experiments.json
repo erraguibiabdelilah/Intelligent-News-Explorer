@@ -1,0 +1,236 @@
+{
+  "prompts_temperatures": [
+    {
+      "prompt": "concis",
+      "temperature": 0.0,
+      "n": 4,
+      "fidelite_mots": 0.88,
+      "acceptes_par_garde_fou": 1,
+      "couverture_titre": 0.72,
+      "mots_moyens": 9.2,
+      "temps_moyen_s": 2.1
+    },
+    {
+      "prompt": "concis",
+      "temperature": 0.5,
+      "n": 4,
+      "fidelite_mots": 0.84,
+      "acceptes_par_garde_fou": 1,
+      "couverture_titre": 0.61,
+      "mots_moyens": 10,
+      "temps_moyen_s": 1.7
+    },
+    {
+      "prompt": "concis",
+      "temperature": 1.0,
+      "n": 4,
+      "fidelite_mots": 0.83,
+      "acceptes_par_garde_fou": 1,
+      "couverture_titre": 0.72,
+      "mots_moyens": 14.5,
+      "temps_moyen_s": 2.1
+    },
+    {
+      "prompt": "strict",
+      "temperature": 0.0,
+      "n": 4,
+      "fidelite_mots": 0.87,
+      "acceptes_par_garde_fou": 1,
+      "couverture_titre": 0.82,
+      "mots_moyens": 22.8,
+      "temps_moyen_s": 3.2
+    },
+    {
+      "prompt": "strict",
+      "temperature": 0.5,
+      "n": 4,
+      "fidelite_mots": 0.76,
+      "acceptes_par_garde_fou": 0.75,
+      "couverture_titre": 0.62,
+      "mots_moyens": 19,
+      "temps_moyen_s": 2.7
+    },
+    {
+      "prompt": "strict",
+      "temperature": 1.0,
+      "n": 4,
+      "fidelite_mots": 0.71,
+      "acceptes_par_garde_fou": 0.75,
+      "couverture_titre": 0.63,
+      "mots_moyens": 17.2,
+      "temps_moyen_s": 2.5
+    },
+    {
+      "prompt": "libre",
+      "temperature": 0.0,
+      "n": 4,
+      "fidelite_mots": 0.57,
+      "acceptes_par_garde_fou": 0.5,
+      "couverture_titre": 0.59,
+      "mots_moyens": 44.5,
+      "temps_moyen_s": 5.9
+    },
+    {
+      "prompt": "libre",
+      "temperature": 0.5,
+      "n": 4,
+      "fidelite_mots": 0.58,
+      "acceptes_par_garde_fou": 0.25,
+      "couverture_titre": 0.66,
+      "mots_moyens": 44.5,
+      "temps_moyen_s": 5.7
+    },
+    {
+      "prompt": "libre",
+      "temperature": 1.0,
+      "n": 4,
+      "fidelite_mots": 0.41,
+      "acceptes_par_garde_fou": 0.25,
+      "couverture_titre": 0.59,
+      "mots_moyens": 62,
+      "temps_moyen_s": 8.5
+    }
+  ],
+  "approches": [
+    {
+      "profil": "sport",
+      "approche": "classique",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 0.1
+    },
+    {
+      "profil": "sport",
+      "approche": "hybride",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 6.1
+    },
+    {
+      "profil": "sport",
+      "approche": "LLM seul",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 0.0,
+      "ids_donnes": 0,
+      "fidelite_mots": null,
+      "latence_s": 5.7
+    },
+    {
+      "profil": "finance",
+      "approche": "classique",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 0.1
+    },
+    {
+      "profil": "finance",
+      "approche": "hybride",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 0.78,
+      "latence_s": 5.3
+    },
+    {
+      "profil": "finance",
+      "approche": "LLM seul",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 0.0,
+      "ids_donnes": 0,
+      "fidelite_mots": null,
+      "latence_s": 8.5
+    },
+    {
+      "profil": "espace",
+      "approche": "classique",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 0.1
+    },
+    {
+      "profil": "espace",
+      "approche": "hybride",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 0.82,
+      "latence_s": 7.6
+    },
+    {
+      "profil": "espace",
+      "approche": "LLM seul",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 0.0,
+      "ids_donnes": 0,
+      "fidelite_mots": null,
+      "latence_s": 10.3
+    },
+    {
+      "profil": "monde",
+      "approche": "classique",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 0.3
+    },
+    {
+      "profil": "monde",
+      "approche": "hybride",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 18.0
+    },
+    {
+      "profil": "monde",
+      "approche": "LLM seul",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 0.0,
+      "ids_donnes": 0,
+      "fidelite_mots": null,
+      "latence_s": 14.1
+    },
+    {
+      "profil": "cyber",
+      "approche": "classique",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 0.1
+    },
+    {
+      "profil": "cyber",
+      "approche": "hybride",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 1.0,
+      "fidelite_mots": 1.0,
+      "latence_s": 9.8
+    },
+    {
+      "profil": "cyber",
+      "approche": "LLM seul",
+      "articles": 3,
+      "categorie_attendue": 1.0,
+      "sources_valides": 0.0,
+      "ids_donnes": 0,
+      "fidelite_mots": null,
+      "latence_s": 18.0
+    }
+  ]
+}
