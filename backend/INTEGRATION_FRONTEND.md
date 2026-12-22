@@ -25,8 +25,8 @@ ML_API_PROXY_TARGET=http://127.0.0.1:8001
 ## 3. Ce qui marche sans rien changer au frontend
 `POST /api/recommendations` et `GET /api/articles/{id}/similar` correspondent déjà au contrat attendu par `mlRecommendationProvider.ts`. Les événements du frontend (`page_view`, `profile_update`, `recommendation_impression`, `digest_generated`) arrivent bien dans `/analytics`.
 
-## 4. Revue de presse : un patch de 2 fichiers
-`git apply press-review-frontend.patch` (depuis `erraguibi_repo`). Il ajoute un mode `api` à `pressReviewService.ts` (appel de `POST /api/press-review`) et adapte `PressReviewPage.tsx` : pas de date ni de bouton « Consulter » inventés, libellés « démo » remplacés, `content_mode: 'real'`. Sans `VITE_PRESS_REVIEW_PROVIDER=api`, le comportement d'origine (démo) est conservé.
+## 4. Revue de presse : modifications de 2 fichiers (déjà dans la branche)
+Le commit « frontend » de la branche `feature/backend-agent-m2` ajoute un mode `api` à `pressReviewService.ts` (appel de `POST /api/press-review`) et adapte `PressReviewPage.tsx` : pas de date ni de bouton « Consulter » inventés, libellés « démo » remplacés, `content_mode: 'real'`. Sans `VITE_PRESS_REVIEW_PROVIDER=api`, le comportement d'origine (démo) est conservé.
 
 ## 5. À savoir
 - Un résumé LLM prend ~10 s par article : 5 articles ≈ 45 s. Délai du client : 180 s. `resume_llm: false` donne une revue instantanée (1re phrase de l'article).
