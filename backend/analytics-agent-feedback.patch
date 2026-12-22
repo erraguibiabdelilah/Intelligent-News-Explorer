@@ -1,0 +1,275 @@
+diff --git a/analytics_service/app/analytics_models.py b/analytics_service/app/analytics_models.py
+index 63a8d20..a87886e 100644
+--- a/analytics_service/app/analytics_models.py
++++ b/analytics_service/app/analytics_models.py
+@@ -51,3 +51,10 @@ class RecommendationsResponse(PeriodResponse):
+     clicks: int
+     ctr_percent: float
+     by_article: list[RecommendationArticleCTR]
++
++
++class AgentFeedbackResponse(PeriodResponse):
++    useful: int
++    not_useful: int
++    total: int
++    satisfaction_percent: float
+diff --git a/analytics_service/app/analytics_repository.py b/analytics_service/app/analytics_repository.py
+index c179311..80bff62 100644
+--- a/analytics_service/app/analytics_repository.py
++++ b/analytics_service/app/analytics_repository.py
+@@ -138,6 +138,26 @@ class AnalyticsRepository:
+             ],
+         }
+ 
++    def agent_feedback(self, start_date: date | None = None, end_date: date | None = None) -> dict[str, Any]:
++        where, parameters = _filters(start_date, end_date)
++        with database_connection(self.database_path) as connection:
++            row = connection.execute(
++                f"""SELECT
++                    COALESCE(SUM(json_extract(metadata_json, '$.rating') = 'useful'), 0) AS useful,
++                    COALESCE(SUM(json_extract(metadata_json, '$.rating') = 'not_useful'), 0) AS not_useful
++                FROM analytics_events
++                WHERE {where} AND event_type = 'agent_feedback' AND json_valid(metadata_json)""",
++                parameters,
++            ).fetchone()
++        useful, not_useful = row["useful"], row["not_useful"]
++        total = useful + not_useful
++        return _period(start_date, end_date) | {
++            "useful": useful,
++            "not_useful": not_useful,
++            "total": total,
++            "satisfaction_percent": round(useful * 100.0 / total, 2) if total else 0.0,
++        }
++
+ 
+ def _filters(start_date: date | None, end_date: date | None) -> tuple[str, tuple[str, ...]]:
+     conditions = [
+diff --git a/analytics_service/app/database.py b/analytics_service/app/database.py
+index c6531a4..794e2d5 100644
+--- a/analytics_service/app/database.py
++++ b/analytics_service/app/database.py
+@@ -4,9 +4,43 @@ from pathlib import Path
+ from typing import Iterator
+ 
+ 
+-SCHEMA_VERSION = 1
++SCHEMA_VERSION = 2
+ SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+ 
++_EVENT_COLUMNS = (
++    "event_id, session_id, event_type, timestamp, article_id, "
++    "category_id, recommendation_id, page_path, metadata_json"
++)
++_V1_OBJECTS = (
++    "DROP TRIGGER IF EXISTS trg_recommendation_click_requires_impression;"
++    "DROP INDEX IF EXISTS idx_analytics_session_timestamp;"
++    "DROP INDEX IF EXISTS idx_analytics_type_timestamp;"
++    "DROP INDEX IF EXISTS idx_analytics_article_timestamp;"
++    "DROP INDEX IF EXISTS idx_analytics_category_timestamp;"
++    "DROP INDEX IF EXISTS idx_analytics_recommendation_id;"
++    "DROP INDEX IF EXISTS uq_recommendation_event_once;"
++)
++
++
++def _migrate_v1_to_v2(connection: sqlite3.Connection, schema: str) -> None:
++    """Version 2 adds the 'agent_feedback' event type to the CHECK constraint.
++
++    SQLite cannot alter a CHECK constraint, so the table is rebuilt and the
++    existing events are copied unchanged.
++    """
++    has_table = connection.execute(
++        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'analytics_events'"
++    ).fetchone()
++    if not has_table:
++        return
++    connection.executescript(_V1_OBJECTS + "ALTER TABLE analytics_events RENAME TO analytics_events_v1;")
++    connection.executescript(schema)
++    connection.execute(
++        f"INSERT INTO analytics_events ({_EVENT_COLUMNS}) "
++        f"SELECT {_EVENT_COLUMNS} FROM analytics_events_v1 ORDER BY rowid"
++    )
++    connection.execute("DROP TABLE analytics_events_v1")
++
+ 
+ def connect(database_path: str | Path) -> sqlite3.Connection:
+     connection = sqlite3.connect(str(database_path), timeout=5)
+@@ -40,6 +74,8 @@ def initialize_database(database_path: str | Path) -> None:
+             raise RuntimeError(
+                 f"Database schema version {current_version} is newer than supported version {SCHEMA_VERSION}."
+             )
++        if current_version == 1:
++            _migrate_v1_to_v2(connection, schema)
+         connection.executescript(schema)
+         connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+ 
+diff --git a/analytics_service/app/main.py b/analytics_service/app/main.py
+index 2162e89..161c0a2 100644
+--- a/analytics_service/app/main.py
++++ b/analytics_service/app/main.py
+@@ -10,6 +10,7 @@ from pydantic import BaseModel
+ 
+ from .config import get_database_path
+ from .analytics_models import (
++    AgentFeedbackResponse,
+     AnalyticsOverviewResponse,
+     PopularArticlesResponse,
+     PopularCategoriesResponse,
+@@ -150,6 +151,23 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
+         except (OSError, sqlite3.Error) as error:
+             raise HTTPException(status_code=503, detail="Analytics database is unavailable.") from error
+ 
++    @app.get(
++        "/api/analytics/agent-feedback",
++        response_model=AgentFeedbackResponse,
++        tags=["analytics indicators"],
++        summary="Return user ratings of the LLM agent (useful / not useful) and satisfaction",
++    )
++    def agent_feedback_analytics(
++        request: Request,
++        start_date: date | None = Query(default=None, description="Inclusive UTC calendar date."),
++        end_date: date | None = Query(default=None, description="Inclusive UTC calendar date."),
++    ) -> AgentFeedbackResponse:
++        _validate_period(start_date, end_date)
++        try:
++            return AnalyticsRepository(request.app.state.database_path).agent_feedback(start_date, end_date)
++        except (OSError, sqlite3.Error) as error:
++            raise HTTPException(status_code=503, detail="Analytics database is unavailable.") from error
++
+     return app
+ 
+ 
+diff --git a/analytics_service/app/models.py b/analytics_service/app/models.py
+index 0c435b5..ae76b0c 100644
+--- a/analytics_service/app/models.py
++++ b/analytics_service/app/models.py
+@@ -15,6 +15,10 @@ class EventType(str, Enum):
+     SEARCH = "search"
+     PROFILE_UPDATE = "profile_update"
+     DIGEST_GENERATED = "digest_generated"
++    AGENT_FEEDBACK = "agent_feedback"
++
++
++AGENT_FEEDBACK_RATINGS = ("useful", "not_useful")
+ 
+ 
+ class CategoryId(str, Enum):
+@@ -54,6 +58,10 @@ class AnalyticsEventCreate(BaseModel):
+         if self.event_type in (EventType.RECOMMENDATION_IMPRESSION, EventType.RECOMMENDATION_CLICK):
+             if not self.article_id or not self.recommendation_id:
+                 raise ValueError("recommendation events require article_id and recommendation_id")
++        if self.event_type == EventType.AGENT_FEEDBACK:
++            rating = (self.metadata or {}).get("rating")
++            if rating not in AGENT_FEEDBACK_RATINGS:
++                raise ValueError("agent_feedback requires metadata.rating in " + ", ".join(AGENT_FEEDBACK_RATINGS))
+         return self
+ 
+ 
+diff --git a/analytics_service/app/schema.sql b/analytics_service/app/schema.sql
+index cc06b36..d97edce 100644
+--- a/analytics_service/app/schema.sql
++++ b/analytics_service/app/schema.sql
+@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS analytics_events (
+         'recommendation_click',
+         'search',
+         'profile_update',
+-        'digest_generated'
++        'digest_generated',
++        'agent_feedback'
+     )),
+     timestamp TEXT NOT NULL CHECK (length(trim(timestamp)) > 0),
+     article_id TEXT CHECK (article_id IS NULL OR length(trim(article_id)) > 0),
+diff --git a/analytics_service/tests/test_api.py b/analytics_service/tests/test_api.py
+index 4dd3ce9..7c0a570 100644
+--- a/analytics_service/tests/test_api.py
++++ b/analytics_service/tests/test_api.py
+@@ -139,3 +139,26 @@ def test_complete_interaction_journey_is_stored_in_order(tmp_path):
+             ("journey-session",),
+         )]
+     assert stored_types == [event["event_type"] for event in journey]
++
++
++def test_agent_feedback_is_stored_and_summarised(tmp_path):
++    app = create_app(tmp_path / "feedback.db")
++    base = {"timestamp": "2026-12-15T12:00:00Z", "event_type": "agent_feedback"}
++
++    with TestClient(app) as client:
++        empty = client.get("/api/analytics/agent-feedback").json()
++        for number, rating in enumerate(["useful", "useful", "useful", "not_useful"]):
++            response = client.post(
++                "/api/analytics/events",
++                json={**base, "session_id": f"s{number}", "metadata": {"rating": rating, "request_id": f"r{number}"}},
++            )
++            assert response.status_code == 201
++        refused = client.post(
++            "/api/analytics/events", json={**base, "session_id": "s9", "metadata": {"rating": "meh"}}
++        )
++        summary = client.get("/api/analytics/agent-feedback").json()
++
++    assert empty["total"] == 0 and empty["satisfaction_percent"] == 0.0
++    assert refused.status_code == 422
++    assert (summary["useful"], summary["not_useful"], summary["total"]) == (3, 1, 4)
++    assert summary["satisfaction_percent"] == 75.0
+diff --git a/analytics_service/tests/test_database.py b/analytics_service/tests/test_database.py
+index e7dbbf6..e36084f 100644
+--- a/analytics_service/tests/test_database.py
++++ b/analytics_service/tests/test_database.py
+@@ -33,7 +33,7 @@ def test_initialize_database_creates_table_indexes_and_schema_version(database_p
+     assert "idx_analytics_article_timestamp" in indexes
+     assert "idx_analytics_category_timestamp" in indexes
+     assert "uq_recommendation_event_once" in indexes
+-    assert version == 1
++    assert version == 2
+ 
+ 
+ def test_database_rejects_invalid_event_type_and_missing_article_id(database_path):
+@@ -97,3 +97,50 @@ def test_event_category_is_constrained(database_path):
+                 """INSERT INTO analytics_events (event_id, session_id, event_type, timestamp, category_id)
+                    VALUES ('bad-category', 'session-1', 'category_click', '2026-12-15T12:00:00Z', 'Politics')"""
+             )
++
++
++OLD_V1_SCHEMA = """
++CREATE TABLE analytics_events (
++    event_id TEXT PRIMARY KEY NOT NULL,
++    session_id TEXT NOT NULL,
++    event_type TEXT NOT NULL CHECK (event_type IN ('page_view', 'article_view', 'category_click',
++        'category_view', 'recommendation_impression', 'recommendation_click', 'search',
++        'profile_update', 'digest_generated')),
++    timestamp TEXT NOT NULL,
++    article_id TEXT, category_id TEXT, recommendation_id TEXT, page_path TEXT, metadata_json TEXT
++);
++PRAGMA user_version = 1;
++"""
++
++
++def test_v1_database_is_migrated_and_keeps_its_events(tmp_path):
++    path = tmp_path / "old.db"
++    with sqlite3.connect(path) as connection:
++        connection.executescript(OLD_V1_SCHEMA)
++        connection.execute(
++            "INSERT INTO analytics_events (event_id, session_id, event_type, timestamp, page_path) "
++            "VALUES ('old-1', 's1', 'page_view', '2026-12-15T12:00:00Z', '/')"
++        )
++    connection.close()
++
++    initialize_database(path)
++
++    with sqlite3.connect(path) as connection:
++        assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
++        assert connection.execute("SELECT COUNT(*) FROM analytics_events").fetchone()[0] == 1
++        connection.execute(
++            "INSERT INTO analytics_events (event_id, session_id, event_type, timestamp, metadata_json) "
++            "VALUES ('new-1', 's1', 'agent_feedback', '2026-12-15T12:01:00Z', '{\"rating\": \"useful\"}')"
++        )
++        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
++    connection.close()
++    assert "analytics_events_v1" not in tables
++
++
++def test_agent_feedback_requires_a_valid_rating():
++    with pytest.raises(ValidationError):
++        event(event_type=EventType.AGENT_FEEDBACK, article_id=None)
++    with pytest.raises(ValidationError):
++        event(event_type=EventType.AGENT_FEEDBACK, article_id=None, metadata={"rating": "great"})
++    ok = event(event_type=EventType.AGENT_FEEDBACK, article_id=None, metadata={"rating": "not_useful"})
++    assert ok.metadata["rating"] == "not_useful"

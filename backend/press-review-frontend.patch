@@ -1,0 +1,320 @@
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+index 966f6d9..7b6f893 100644
+--- a/frontend/src/App.css
++++ b/frontend/src/App.css
+@@ -575,6 +575,12 @@ a { color: inherit; }
+ .press-article__detail { display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; padding: 0; border: 0; color: #28765f; background: transparent; font-size: 7px; font-weight: 700; }
+ .press-article__detail:hover { text-decoration: underline; }
+ .press-article__detail svg { width: 12px; height: 12px; }
++.press-review-feedback { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 12px; border: 1px solid #dfe5e1; border-radius: 8px; background: #fff; font-size: 8px; color: #33423b; }
++.press-review-feedback span { flex: 1; }
++.press-review-feedback button { padding: 4px 10px; border: 1px solid #cdd7d1; border-radius: 6px; background: #f6f8f6; color: #1f2d26; font: inherit; cursor: pointer; }
++.press-review-feedback button:hover:not(:disabled) { background: #e9f1ec; }
++.press-review-feedback button[aria-pressed="true"] { background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
++.press-review-feedback button:disabled { cursor: default; opacity: .75; }
+ .press-results-disclaimer { display: flex; align-items: center; gap: 7px; margin-top: 12px; color: #8e9a95; font-size: 7px; line-height: 1.5; }
+ .press-results-disclaimer .demo-note__icon { width: 14px; height: 14px; }
+ 
+diff --git a/frontend/src/analytics/analyticsApi.ts b/frontend/src/analytics/analyticsApi.ts
+index b7ec274..7d53709 100644
+--- a/frontend/src/analytics/analyticsApi.ts
++++ b/frontend/src/analytics/analyticsApi.ts
+@@ -41,6 +41,13 @@ export interface RecommendationMetrics extends AnalyticsPeriod {
+   by_article: RecommendationArticleCTR[]
+ }
+ 
++export interface AgentFeedbackMetrics extends AnalyticsPeriod {
++  useful: number
++  not_useful: number
++  total: number
++  satisfaction_percent: number
++}
++
+ export interface AnalyticsDashboardData {
+   overview: AnalyticsOverview
+   popularArticles: PopularArticle[]
+@@ -97,6 +104,24 @@ export class AnalyticsApi {
+     }
+   }
+ 
++  /** Évaluations « utile / pas utile » de l'agent LLM. Facultatif : renvoie null si le service ne l'expose pas. */
++  async getAgentFeedback(range: AnalyticsDateRange = {}): Promise<AgentFeedbackMetrics | null> {
++    if (!this.baseUrl) return null
++    const query = new URLSearchParams()
++    if (range.startDate) query.set('start_date', range.startDate)
++    if (range.endDate) query.set('end_date', range.endDate)
++    const suffix = query.size > 0 ? `?${query.toString()}` : ''
++    try {
++      const value = await this.get<unknown>(`/api/analytics/agent-feedback${suffix}`)
++      if (!isRecord(value)
++        || !isNonNegativeInteger(value.useful) || !isNonNegativeInteger(value.not_useful)
++        || !isNonNegativeInteger(value.total) || !isPercentage(value.satisfaction_percent)) return null
++      return value as unknown as AgentFeedbackMetrics
++    } catch {
++      return null
++    }
++  }
++
+   private async get<T>(path: string): Promise<T> {
+     const controller = new AbortController()
+     const timeout = globalThis.setTimeout(() => controller.abort(), 5000)
+diff --git a/frontend/src/analytics/analyticsClient.test.mjs b/frontend/src/analytics/analyticsClient.test.mjs
+index 9e979b8..5def2d9 100644
+--- a/frontend/src/analytics/analyticsClient.test.mjs
++++ b/frontend/src/analytics/analyticsClient.test.mjs
+@@ -51,6 +51,7 @@ test('sends every supported event using the API event names', async () => {
+     ['search', { metadata: { query: 'news' } }],
+     ['profile_update', { metadata: { category_ids: ['World'] } }],
+     ['digest_generated', { metadata: { data_mode: 'demo' } }],
++    ['agent_feedback', { metadata: { rating: 'useful' } }],
+   ]
+   for (const [eventType, details] of events) await client.track(eventType, details)
+   assert.deepEqual(requests.map(({ body }) => body.event_type), events.map(([eventType]) => eventType))
+diff --git a/frontend/src/analytics/analyticsClient.ts b/frontend/src/analytics/analyticsClient.ts
+index 4e5704b..f879562 100644
+--- a/frontend/src/analytics/analyticsClient.ts
++++ b/frontend/src/analytics/analyticsClient.ts
+@@ -11,6 +11,7 @@ export type AnalyticsEventType =
+   | 'search'
+   | 'profile_update'
+   | 'digest_generated'
++  | 'agent_feedback'
+ 
+ export type AnalyticsCategory = 'World' | 'Sports' | 'Business' | 'Sci/Tech'
+ 
+diff --git a/frontend/src/pages/AnalyticsPage.tsx b/frontend/src/pages/AnalyticsPage.tsx
+index 32cc700..41784a1 100644
+--- a/frontend/src/pages/AnalyticsPage.tsx
++++ b/frontend/src/pages/AnalyticsPage.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useState, type ReactNode } from 'react'
+ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+ import { analyticsApi } from '../analytics/tracking'
+-import type { AnalyticsDashboardData, AnalyticsDateRange, PopularArticle } from '../analytics/analyticsApi'
++import type { AgentFeedbackMetrics, AnalyticsDashboardData, AnalyticsDateRange, PopularArticle } from '../analytics/analyticsApi'
+ import { demoArticles } from '../data/demoArticles'
+ 
+ const demoArticlesById = new Map(demoArticles.map((article) => [article.id, article]))
+@@ -12,11 +12,15 @@ export function AnalyticsPage() {
+   const [appliedRange, setAppliedRange] = useState<AnalyticsDateRange>({})
+   const [retryCount, setRetryCount] = useState(0)
+   const [data, setData] = useState<AnalyticsDashboardData | null>(null)
++  const [agentFeedback, setAgentFeedback] = useState<AgentFeedbackMetrics | null>(null)
+   const [isLoading, setIsLoading] = useState(true)
+   const [error, setError] = useState<string | null>(null)
+ 
+   useEffect(() => {
+     let isCurrentRequest = true
++    void analyticsApi.getAgentFeedback(appliedRange).then((feedback) => {
++      if (isCurrentRequest) setAgentFeedback(feedback)
++    })
+     void analyticsApi.getDashboard(appliedRange).then((result) => {
+       if (!isCurrentRequest) return
+       setData(result)
+@@ -97,6 +101,7 @@ export function AnalyticsPage() {
+             <KpiCard label="Impressions" value={data.recommendations.impressions} caption="recommandations visibles" icon={<ImpressionIcon />} tone="green" />
+             <KpiCard label="Clics recommandation" value={data.recommendations.clicks} caption="clics appariés aux impressions" icon={<ClickIcon />} tone="rose" />
+             <KpiCard label="CTR recommandations" value={`${formatNumber(data.recommendations.ctr_percent)} %`} caption="clics ÷ impressions × 100" icon={<PercentIcon />} tone="purple" />
++            {agentFeedback && <KpiCard label="Satisfaction agent" value={agentFeedback.total ? `${formatNumber(agentFeedback.satisfaction_percent)} %` : '—'} caption={`${agentFeedback.useful} utile · ${agentFeedback.not_useful} pas utile`} icon={<ActivityIcon />} tone="green" />}
+           </section>
+ 
+           {data.overview.recorded_events === 0 ? (
+diff --git a/frontend/src/pages/PressReviewPage.tsx b/frontend/src/pages/PressReviewPage.tsx
+index c2ecae8..3aef01f 100644
+--- a/frontend/src/pages/PressReviewPage.tsx
++++ b/frontend/src/pages/PressReviewPage.tsx
+@@ -2,7 +2,7 @@ import { useState } from 'react'
+ import { ArticleDetailPanel } from '../components/ArticleDetailPanel'
+ import { articleCategories, type Article, type ArticleCategory } from '../types/article'
+ import { useUserProfile } from '../hooks/useUserProfile'
+-import { generatePressReview } from '../services/pressReviewService'
++import { generatePressReview, pressReviewMode } from '../services/pressReviewService'
+ import type { PressReview } from '../types/pressReview'
+ import { trackEvent } from '../analytics/tracking'
+ 
+@@ -16,6 +16,7 @@ export function PressReviewPage() {
+   const [isGenerating, setIsGenerating] = useState(false)
+   const [error, setError] = useState<string | null>(null)
+   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null)
++  const [rating, setRating] = useState<'useful' | 'not_useful' | null>(null)
+   const selectedCategories = categoryOverride ?? interests
+ 
+   function toggleCategory(category: ArticleCategory) {
+@@ -32,6 +33,7 @@ export function PressReviewPage() {
+     event.preventDefault()
+     setIsGenerating(true)
+     setError(null)
++    setRating(null)
+ 
+     try {
+       const nextReview = await generatePressReview({
+@@ -47,7 +49,7 @@ export function PressReviewPage() {
+           date_from: dateFrom || null,
+           date_to: dateTo || null,
+           article_count: nextReview.sections.reduce((total, section) => total + section.articles.length, 0),
+-          content_mode: 'demo',
++          content_mode: pressReviewMode === 'api' ? 'real' : 'demo',
+         },
+       })
+     } catch (generationError) {
+@@ -60,13 +62,21 @@ export function PressReviewPage() {
+     }
+   }
+ 
++  function handleRating(value: 'useful' | 'not_useful') {
++    if (!review || rating) return
++    setRating(value)
++    void trackEvent('agent_feedback', {
++      metadata: { rating: value, request_id: review.requestId ?? null, source: 'press-review', content_mode: 'real' },
++    })
++  }
++
+   return (
+     <div className="press-review-page">
+       <div className="press-review-heading">
+         <div>
+           <div className="analytics-eyebrow"><span className="eyebrow-line" /> VOTRE RENDEZ-VOUS D’ACTUALITÉ</div>
+           <h1>Revue de <span>presse</span></h1>
+-          <p>Rassemblez les articles de démonstration qui correspondent à vos centres d’intérêt.</p>
++          <p>{pressReviewMode === 'api' ? 'Rassemblez les articles du corpus AG News qui correspondent à vos centres d’intérêt.' : 'Rassemblez les articles de démonstration qui correspondent à vos centres d’intérêt.'}</p>
+         </div>
+         <div className="press-review-mark" aria-hidden="true"><NewspaperIcon /></div>
+       </div>
+@@ -77,7 +87,7 @@ export function PressReviewPage() {
+             <div className="section-kicker">PERSONNALISER LA SÉLECTION</div>
+             <h2>Préparer ma revue</h2>
+           </div>
+-          <span className="press-review-sample-note">Données fictives</span>
++          <span className="press-review-sample-note">{pressReviewMode === 'api' ? 'Corpus AG News' : 'Données fictives'}</span>
+         </div>
+ 
+         {profileError && (
+@@ -120,7 +130,7 @@ export function PressReviewPage() {
+         </div>
+ 
+         <div className="press-review-form__footer">
+-          <span className="press-review-form__hint"><LockIcon /> Génération locale à partir des résumés disponibles, sans IA.</span>
++          <span className="press-review-form__hint"><LockIcon /> {pressReviewMode === 'api' ? 'Résumés générés par un LLM local : comptez environ 10 s par article. Les dates ne sont pas utilisées (corpus sans date).' : 'Génération locale à partir des résumés disponibles, sans IA.'}</span>
+           <button className="generate-review-button" type="submit" disabled={isGenerating}>
+             {isGenerating ? <><SpinnerIcon /> Génération…</> : <><SparkleIcon /> {review ? 'Générer une nouvelle revue' : 'Générer ma revue'}</>}
+           </button>
+@@ -138,7 +148,7 @@ export function PressReviewPage() {
+         <section className="press-review-loading" role="status" aria-live="polite">
+           <SpinnerIcon />
+           <h2>Votre revue se prépare</h2>
+-          <p>Nous organisons les articles fictifs selon vos critères.</p>
++          <p>{pressReviewMode === 'api' ? 'Le modèle local résume les articles, cela peut prendre une minute.' : 'Nous organisons les articles fictifs selon vos critères.'}</p>
+           <div className="review-skeleton"><i /><i /><i /></div>
+         </section>
+       ) : review ? (
+@@ -150,7 +160,7 @@ export function PressReviewPage() {
+                 <h2 id="press-results-heading">Votre revue de presse</h2>
+                 <p>{review.sections.reduce((sum, section) => sum + section.articles.length, 0)} articles · Générée le {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(review.generatedAt))}</p>
+               </div>
+-              <span className="press-results-tag"><span /> REVUE DE DÉMO</span>
++              <span className="press-results-tag"><span /> {pressReviewMode === 'api' ? 'REVUE LLM LOCALE' : 'REVUE DE DÉMO'}</span>
+             </div>
+             {review.sections.map((section) => (
+               <section className="press-category-section" key={section.category} aria-labelledby={`press-category-${categorySlug(section.category)}`}>
+@@ -163,17 +173,24 @@ export function PressReviewPage() {
+                   {section.articles.map((article) => (
+                     <article className="press-article" key={article.id}>
+                       <div className="press-article__body">
+-                        <div className="press-article__meta"><span>{article.source}</span><span>·</span><time dateTime={article.publishedAt}>{formatArticleDate(article.publishedAt)}</time></div>
++                        <div className="press-article__meta"><span>{article.source}</span>{article.publishedAt && <><span>·</span><time dateTime={article.publishedAt}>{formatArticleDate(article.publishedAt)}</time></>}</div>
+                         <h4>{article.title}</h4>
+                         <p>{article.summary}</p>
+-                        <button className="press-article__detail" type="button" onClick={() => setSelectedArticle(article)}>Consulter l’article <ArrowIcon /></button>
++                        {article.publishedAt && <button className="press-article__detail" type="button" onClick={() => setSelectedArticle(article)}>Consulter l’article <ArrowIcon /></button>}
+                       </div>
+                     </article>
+                   ))}
+                 </div>
+               </section>
+             ))}
+-            <div className="press-results-disclaimer"><span className="demo-note__icon">i</span> Cette revue rassemble uniquement des résumés fictifs disponibles dans la démonstration. Aucun texte de synthèse généré par un LLM n’est présenté.</div>
++            {pressReviewMode === 'api' && (
++              <div className="press-review-feedback" role="group" aria-label="Évaluer la revue">
++                <span>{rating ? 'Merci pour votre évaluation.' : 'Cette revue vous est-elle utile ?'}</span>
++                <button type="button" disabled={rating !== null} aria-pressed={rating === 'useful'} onClick={() => handleRating('useful')}>👍 Utile</button>
++                <button type="button" disabled={rating !== null} aria-pressed={rating === 'not_useful'} onClick={() => handleRating('not_useful')}>👎 Pas utile</button>
++              </div>
++            )}
++            <div className="press-results-disclaimer"><span className="demo-note__icon">i</span> {pressReviewMode === 'api' ? 'Résumés générés localement par un LLM (Ollama) à partir du titre et de la description des articles AG News, un corpus historique sans date. Chaque résumé garde l’identifiant de son article source.' : 'Cette revue rassemble uniquement des résumés fictifs disponibles dans la démonstration. Aucun texte de synthèse généré par un LLM n’est présenté.'}</div>
+           </section>
+         ) : (
+           <section className="press-review-empty" role="status">
+diff --git a/frontend/src/services/pressReviewService.ts b/frontend/src/services/pressReviewService.ts
+index 67c6ad2..c4f5ac2 100644
+--- a/frontend/src/services/pressReviewService.ts
++++ b/frontend/src/services/pressReviewService.ts
+@@ -3,8 +3,55 @@ import type { ArticleCategory } from '../types/article'
+ import type { PressReview, PressReviewCriteria } from '../types/pressReview'
+ import { demoArticles } from '../data/demoArticles'
+ 
+-/** Builds a mock press review from the local sample articles. No LLM or API is called. */
++const env = import.meta.env ?? ({} as ImportMetaEnv)
++/** `api` : revue générée par le backend (agent LLM local). Tout autre valeur : revue de démonstration. */
++export const pressReviewMode = env.VITE_PRESS_REVIEW_PROVIDER === 'api' ? 'api' : 'demo'
++
++interface ApiPressReview {
++  request_id?: string
++  generatedAt: string
++  sections: { category: ArticleCategory; articles: { id: string; title: string; summary: string; category: ArticleCategory; source: string }[] }[]
++}
++
++/** Appelle POST /api/press-review. Les articles AG News n'ont ni date ni image : ces champs restent vides. */
++async function generateApiPressReview(criteria: PressReviewCriteria): Promise<PressReview> {
++  const controller = new AbortController()
++  const timeout = window.setTimeout(() => controller.abort(), 180_000)
++  try {
++    const response = await fetch(`${(env.VITE_ML_API_URL ?? '').replace(/\/+$/, '')}/api/press-review`, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
++      body: JSON.stringify({ categories: criteria.categories, articleLimit: criteria.articleLimit }),
++      signal: controller.signal,
++    })
++    if (!response.ok) throw new Error(`Le service de revue de presse a répondu avec le statut ${response.status}.`)
++    const data = await response.json() as ApiPressReview
++    return {
++      requestId: data.request_id,
++      generatedAt: data.generatedAt,
++      criteria: { ...criteria, categories: [...criteria.categories] },
++      sections: data.sections.map((section) => ({
++        category: section.category,
++        articles: section.articles.map((article) => ({
++          ...article, publishedAt: '', imageUrl: '', imageAlt: '', readTime: 0,
++        })),
++      })),
++    }
++  } catch (error) {
++    if (error instanceof Error && error.name === 'AbortError') throw new Error('La génération de la revue a pris trop de temps. Réessayez avec moins d’articles.')
++    if (error instanceof TypeError) throw new Error('Le service de revue de presse est indisponible. Vérifiez son démarrage puis réessayez.')
++    throw error
++  } finally {
++    window.clearTimeout(timeout)
++  }
++}
++
++/** Builds a mock press review from the local sample articles when the API mode is not enabled. */
+ export async function generatePressReview(criteria: PressReviewCriteria): Promise<PressReview> {
++  if (pressReviewMode === 'api') {
++    if (criteria.categories.length === 0) throw new Error('Sélectionnez au moins une catégorie.')
++    return generateApiPressReview(criteria)
++  }
+   validateCriteria(criteria)
+ 
+   // Keep a short asynchronous delay so the interface can present its loading state.
+diff --git a/frontend/src/types/pressReview.ts b/frontend/src/types/pressReview.ts
+index cd603bf..6f4b3f6 100644
+--- a/frontend/src/types/pressReview.ts
++++ b/frontend/src/types/pressReview.ts
+@@ -14,6 +14,8 @@ export interface PressReviewSection {
+ }
+ 
+ export interface PressReview {
++  /** Identifiant de l'exécution de l'agent (mode API) : relie l'évaluation de l'utilisateur au journal de l'agent. */
++  requestId?: string
+   generatedAt: string
+   criteria: PressReviewCriteria
+   sections: PressReviewSection[]
