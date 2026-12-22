@@ -1,9 +1,10 @@
 import { articleCategories, type Article, type ArticleCategory } from '../types/article'
+import { trimTrailingSlashes } from '../utils/strings'
 
 const env = import.meta.env ?? ({} as ImportMetaEnv)
 /** `api` : l'Explorer lit le corpus AG News via le backend. Toute autre valeur : articles de démonstration. */
 export const articlesMode = env.VITE_ARTICLES_PROVIDER === 'api' ? 'api' : 'demo'
-const baseUrl = (env.VITE_ML_API_URL ?? '').trim().replace(/\/+$/, '')
+const baseUrl = trimTrailingSlashes((env.VITE_ML_API_URL ?? '').trim())
 
 export type SearchMode = 'all-words' | 'exact-phrase'
 
@@ -99,12 +100,12 @@ async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
 /** Convertit un article AG News : texte nettoyé, source tirée du texte, ni date ni image propre. */
 export function toArticle(item: ApiArticle): Article {
   const rawTitle = cleanText(item.title)
-  const titleSource = rawTitle.match(/\s*\(([^()]{2,40})\)\s*$/)
-  const { source, text } = extractSource(titleSource?.[1] ?? null, cleanText(item.description))
+  const titleSource = trailingParenthesis(rawTitle)
+  const { source, text } = extractSource(titleSource?.inner ?? null, cleanText(item.description))
   const words = text.split(/\s+/).filter(Boolean).length
   return {
     id: item.id,
-    title: titleSource ? rawTitle.slice(0, titleSource.index).trim() : rawTitle,
+    title: titleSource ? rawTitle.slice(0, titleSource.start).trim() : rawTitle,
     summary: text,
     category: item.category,
     publishedAt: '',
@@ -119,7 +120,6 @@ function cleanText(value: string): string {
   return value
     .replace(/\\+/g, ' ')
     .replace(/&lt;.*?&gt;/g, ' ')
-    .replace(/<[^>]*>/g, ' ')
     .replace(/&?#36;/g, '$')
     .replace(/&?#39;/g, '’')
     .replace(/&?quot;/g, '"')
@@ -130,10 +130,24 @@ function cleanText(value: string): string {
 
 /** « Reuters - … », « LONDON (Reuters) - … », « AP - … » : l'agence est retirée du texte et sert de source. */
 function extractSource(titleSource: string | null, description: string): { source: string; text: string } {
-  const lead = description.match(/^([^-]{2,60}?)\s+-{1,2}\s+(.+)$/)
-  if (lead) {
-    const agency = lead[1].match(/\(([^()]+)\)/)?.[1] ?? (lead[1].split(' ').length <= 3 ? lead[1] : null)
-    if (agency) return { source: titleSource ?? agency, text: lead[2] }
+  const separator = [' -- ', ' - '].map((value) => ({ value, index: description.indexOf(value) }))
+    .find(({ index }) => index >= 2 && index <= 60)
+  if (separator) {
+    const lead = description.slice(0, separator.index).trim()
+    if (!lead.includes('-')) {
+      const agency = trailingParenthesis(lead)?.inner ?? (lead.split(' ').length <= 3 ? lead : null)
+      if (agency) return { source: titleSource ?? agency, text: description.slice(separator.index + separator.value.length).trim() }
+    }
   }
   return { source: titleSource ?? 'AG News', text: description }
+}
+
+/** « Titre (Reuters) » : renvoie « Reuters » et la position de la parenthèse, sans expression régulière. */
+function trailingParenthesis(value: string): { inner: string; start: number } | null {
+  const trimmed = value.trimEnd()
+  if (!trimmed.endsWith(')')) return null
+  const start = trimmed.lastIndexOf('(')
+  const inner = start >= 0 ? trimmed.slice(start + 1, -1).trim() : ''
+  if (start < 0 || inner.length < 2 || inner.length > 40 || inner.includes('(')) return null
+  return { inner, start }
 }

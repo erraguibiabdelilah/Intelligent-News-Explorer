@@ -2,6 +2,7 @@ import { articleCategories } from '../types/article'
 import type { ArticleCategory } from '../types/article'
 import type { PressReview, PressReviewCriteria } from '../types/pressReview'
 import { demoArticles } from '../data/demoArticles'
+import { trimTrailingSlashes } from '../utils/strings'
 
 const env = import.meta.env ?? ({} as ImportMetaEnv)
 /** `api` : revue générée par le backend (agent LLM local). Tout autre valeur : revue de démonstration. */
@@ -18,7 +19,7 @@ async function generateApiPressReview(criteria: PressReviewCriteria): Promise<Pr
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), 180_000)
   try {
-    const response = await fetch(`${(env.VITE_ML_API_URL ?? '').replace(/\/+$/, '')}/api/press-review`, {
+    const response = await fetch(`${trimTrailingSlashes(env.VITE_ML_API_URL ?? '')}/api/press-review`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ categories: criteria.categories, articleLimit: criteria.articleLimit }),

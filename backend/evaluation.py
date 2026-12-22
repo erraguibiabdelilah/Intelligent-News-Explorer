@@ -5,7 +5,6 @@ Produit data/evaluation.json et affiche un tableau.
 Chaque scénario a un critère automatique ; les cas « ok » sont ensuite relus à la main.
 """
 import json
-import sys
 import time
 import warnings
 from pathlib import Path
@@ -87,4 +86,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
