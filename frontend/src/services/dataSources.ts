@@ -1,3 +1,4 @@
+import { articlesMode } from './articleService'
 import { recommendationProviderMode } from './mlRecommendationProvider'
 import { pressReviewMode } from './pressReviewService'
 
@@ -5,9 +6,10 @@ import { pressReviewMode } from './pressReviewService'
 export const connectedSources = {
   ml: recommendationProviderMode === 'ml',
   llm: pressReviewMode === 'api',
+  corpus: articlesMode === 'api',
 }
 
-export const hasConnectedSource = connectedSources.ml || connectedSources.llm
+export const hasConnectedSource = connectedSources.ml || connectedSources.llm || connectedSources.corpus
 
 export type SectionDataStatus = { label: string; live: boolean }
 
@@ -29,11 +31,13 @@ export function sectionDataStatus(pathname: string): SectionDataStatus {
   if (pathname.startsWith('/profile')) {
     return { label: 'Préférences locales', live: true }
   }
-  return { label: 'Articles de démonstration', live: false }
+  return connectedSources.corpus
+    ? { label: 'Corpus AG News · recherche plein texte', live: true }
+    : { label: 'Articles de démonstration', live: false }
 }
 
 /** Libellé des sources connectées, pour la barre latérale et le pied de page. */
 export function connectedSourcesLabel(): string {
   const parts = [connectedSources.ml && 'modèle ML', connectedSources.llm && 'LLM local (Ollama)'].filter(Boolean)
-  return parts.join(' et ')
+  return parts.length > 0 ? parts.join(' et ') : 'API du corpus'
 }

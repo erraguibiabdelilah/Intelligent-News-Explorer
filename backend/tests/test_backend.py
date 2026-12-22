@@ -36,6 +36,16 @@ def test_articles_et_404(client):
     assert client.get("/api/articles/ag_inexistant").status_code == 404
 
 
+def test_recherche_tous_les_mots_ou_expression(client):
+    tous = client.get("/api/articles", params={"q": "oil prices", "mode": "all", "page_size": 50}).json()
+    phrase = client.get("/api/articles", params={"q": "oil prices", "page_size": 50}).json()
+    assert tous["total"] >= phrase["total"] > 0  # « tous les mots » est plus large que l'expression exacte
+    for a in tous["items"]:
+        texte = f"{a['title']} {a['description']}".lower()
+        assert "oil" in texte and "prices" in texte
+    assert client.get("/api/articles", params={"q": "oil", "mode": "fuzzy"}).status_code == 422
+
+
 def test_classification(client):
     assert client.post("/api/classify", json={"text": "Oil prices surge as stock markets fall"}).json()["category"] == "Business"
     assert client.post("/api/classify", json={"text": "12345 !!!"}).status_code == 400

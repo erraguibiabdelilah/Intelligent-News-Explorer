@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -72,8 +72,9 @@ def articles(
     page_size: int = Query(20, ge=1, le=100),
     category: Optional[Categorie] = None,
     q: Optional[str] = Query(None, max_length=200, description="Recherche dans le titre et la description"),
+    mode: Literal["phrase", "all"] = Query("phrase", description="phrase : expression exacte ; all : tous les mots"),
 ) -> ArticlePage:
-    total, items = ml_service.list_articles(page, page_size, category, q)
+    total, items = ml_service.list_articles(page, page_size, category, q, mode)
     return ArticlePage(total=total, page=page, page_size=page_size, items=items)
 
 

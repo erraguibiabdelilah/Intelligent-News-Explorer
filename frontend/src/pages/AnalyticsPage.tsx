@@ -3,6 +3,9 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { analyticsApi } from '../analytics/tracking'
 import type { AgentFeedbackMetrics, AnalyticsDashboardData, AnalyticsDateRange, PopularArticle } from '../analytics/analyticsApi'
 import { demoArticles } from '../data/demoArticles'
+import { connectedSources } from '../services/dataSources'
+import { getCorpusArticle } from '../services/articleService'
+import type { Article } from '../types/article'
 
 const demoArticlesById = new Map(demoArticles.map((article) => [article.id, article]))
 
@@ -15,6 +18,22 @@ export function AnalyticsPage() {
   const [agentFeedback, setAgentFeedback] = useState<AgentFeedbackMetrics | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [corpusArticles, setCorpusArticles] = useState<Map<string, Article>>(new Map())
+  const articleById = (id: string) => demoArticlesById.get(id) ?? corpusArticles.get(id)
+
+  // Les articles du corpus (identifiants « ag_… ») sont résolus par l'API pour afficher leur titre.
+  useEffect(() => {
+    if (!data) return
+    const ids = [...new Set([...data.popularArticles.map((row) => row.article_id), ...data.recommendations.by_article.map((row) => row.article_id)])]
+      .filter((id) => id.startsWith('ag_'))
+    if (ids.length === 0) return
+    const controller = new AbortController()
+    void Promise.all(ids.map((id) => getCorpusArticle(id, controller.signal))).then((articles) => {
+      if (controller.signal.aborted) return
+      setCorpusArticles(new Map(articles.filter((article): article is Article => article !== null).map((article) => [article.id, article])))
+    })
+    return () => controller.abort()
+  }, [data])
 
   useEffect(() => {
     let isCurrentRequest = true
@@ -67,7 +86,9 @@ export function AnalyticsPage() {
 
       <div className="analytics-demo-banner" role="note">
         <span className="analytics-demo-icon">i</span>
-        <span>Statistiques calculées à partir des interactions réellement enregistrées sur les articles de démonstration. Elles ne représentent pas encore l’utilisation du corpus AG News réel.</span>
+        <span>{connectedSources.corpus
+          ? 'Statistiques calculées uniquement à partir des interactions réellement enregistrées. Le type de contenu indique si l’article vient du corpus AG News ou des données de démonstration.'
+          : 'Statistiques calculées à partir des interactions réellement enregistrées sur les articles de démonstration. Elles ne représentent pas encore l’utilisation du corpus AG News réel.'}</span>
       </div>
 
       <section className="analytics-filter-panel" aria-label="Filtrer les statistiques par période">
@@ -119,7 +140,7 @@ export function AnalyticsPage() {
                   <div className="analytics-ranking-chart analytics-ranking-chart--articles" role="img" aria-label="Graphique des articles les plus consultés">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data.popularArticles.slice(0, 8).map((article) => ({
-                        label: shortLabel(demoArticlesById.get(article.article_id)?.title ?? article.article_id),
+                        label: shortLabel(articleById(article.article_id)?.title ?? article.article_id),
                         views: article.views,
                       }))} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
                         <CartesianGrid horizontal={false} stroke="#edf1ef" />
@@ -133,7 +154,7 @@ export function AnalyticsPage() {
                 ) : <p className="analytics-panel-empty">Aucune consultation d’article enregistrée sur cette période.</p>}
                 {data.popularArticles.length > 0 && <div className="analytics-table-wrap"><table className="analytics-table">
                     <thead><tr><th>Article</th><th>Type de contenu</th><th>Consultations</th></tr></thead>
-                    <tbody>{data.popularArticles.map((article) => <ArticleRow key={article.article_id} article={article} />)}</tbody>
+                    <tbody>{data.popularArticles.map((article) => <ArticleRow key={article.article_id} article={article} details={articleById(article.article_id)} />)}</tbody>
                   </table></div>}
               </article>
 
@@ -165,9 +186,10 @@ export function AnalyticsPage() {
                   <div className="analytics-table-wrap"><table className="analytics-table">
                     <thead><tr><th>Article recommandé</th><th>Impressions</th><th>Clics</th><th>CTR</th></tr></thead>
                     <tbody>{data.recommendations.by_article.map((row) => {
-                      const article = demoArticlesById.get(row.article_id)
-                      const isDemoContent = row.content_mode === 'demo' || (row.content_mode === 'unknown' && Boolean(article))
-                      const modeLabel = row.content_mode === 'demo' || (row.content_mode === 'unknown' && Boolean(article))
+                      const article = articleById(row.article_id)
+                      const isDemo = demoArticlesById.has(row.article_id)
+                      const isDemoContent = row.content_mode === 'demo' || (row.content_mode === 'unknown' && isDemo)
+                      const modeLabel = isDemoContent
                         ? 'Article de démonstration' : row.content_mode === 'real' ? 'Corpus/API' : row.content_mode === 'mixed' ? 'Contenu mixte' : 'Origine non précisée'
                       return <tr key={row.article_id}>
                         <td><strong>{article?.title ?? row.article_id}</strong><span className={`content-mode-badge${isDemoContent ? ' content-mode-badge--demo' : ''}`}>{modeLabel}</span></td>
@@ -185,11 +207,11 @@ export function AnalyticsPage() {
   )
 }
 
-function ArticleRow({ article }: { article: PopularArticle }) {
-  const sample = demoArticlesById.get(article.article_id)
+function ArticleRow({ article, details }: { article: PopularArticle; details?: Article }) {
+  const sample = details
   const title = sample?.title ?? article.article_id
-  const isDemoContent = article.content_mode === 'demo' || (article.content_mode === 'unknown' && Boolean(sample))
-  const modeLabel = article.content_mode === 'demo' || (article.content_mode === 'unknown' && sample)
+  const isDemoContent = article.content_mode === 'demo' || (article.content_mode === 'unknown' && demoArticlesById.has(article.article_id))
+  const modeLabel = isDemoContent
     ? 'Article de démonstration'
     : article.content_mode === 'real' ? 'Corpus/API' : article.content_mode === 'mixed' ? 'Contenu mixte' : 'Origine non précisée'
   return <tr>

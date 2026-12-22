@@ -123,6 +123,22 @@
               "title": "Q"
             },
             "description": "Recherche dans le titre et la description"
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "phrase",
+                "all"
+              ],
+              "type": "string",
+              "description": "phrase : expression exacte ; all : tous les mots",
+              "default": "phrase",
+              "title": "Mode"
+            },
+            "description": "phrase : expression exacte ; all : tous les mots"
           }
         ],
         "responses": {

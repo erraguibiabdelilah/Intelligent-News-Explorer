@@ -96,6 +96,7 @@ a { color: inherit; }
 .filter-chip:hover { border-color: #a7c8ba; color: #286e59; }
 .filter-chip > span:last-child:not(.filter-dot) { color: #a0aca8; font-size: 9px; }
 .filter-chip--active { border-color: #1c725c; color: #fff; background: #1c725c; }
+.filter-chip--active:hover { color: #fff; }
 .filter-chip--active > span:last-child:not(.filter-dot) { color: #bce1d0; }
 .filter-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .filter-dot--world { color: #5689b5; }
@@ -614,3 +615,5 @@ a { color: inherit; }
   .press-results-tag { margin-top: 7px; font-size: 6px; }
   .press-category-section { padding: 12px; }
 }
+.article-grid--loading { opacity: .55; transition: opacity .15s ease; }
+.pagination__gap { width: 18px; color: #9aa6a2; font-size: 9px; text-align: center; }

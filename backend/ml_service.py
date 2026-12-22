@@ -49,13 +49,18 @@ def get_article(article_id: str) -> dict | None:
     return _records(ml_engine.catalog.iloc[[position]])[0]
 
 
-def list_articles(page=1, page_size=20, category=None, q=None) -> tuple[int, list[dict]]:
+def list_articles(page=1, page_size=20, category=None, q=None, mode="phrase") -> tuple[int, list[dict]]:
+    """mode="phrase" : l'expression exacte ; mode="all" : chaque mot, dans n'importe quel ordre."""
     frame = ml_engine.catalog
     if category:
         frame = frame[frame["category"] == category]
     if q:
-        mask = (frame["title"].str.contains(q, case=False, regex=False)
-                | frame["description"].str.contains(q, case=False, regex=False))
+        terms = q.split() if mode == "all" else [q]
+        text = frame["title"] + " " + frame["description"]
+        mask = None
+        for term in terms:
+            found = text.str.contains(term, case=False, regex=False)
+            mask = found if mask is None else mask & found
         frame = frame[mask]
     start = (page - 1) * page_size
     return len(frame), _records(frame.iloc[start:start + page_size])
