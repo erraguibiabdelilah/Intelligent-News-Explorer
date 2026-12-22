@@ -15,6 +15,10 @@ class EventType(str, Enum):
     SEARCH = "search"
     PROFILE_UPDATE = "profile_update"
     DIGEST_GENERATED = "digest_generated"
+    AGENT_FEEDBACK = "agent_feedback"
+
+
+AGENT_FEEDBACK_RATINGS = ("useful", "not_useful")
 
 
 class CategoryId(str, Enum):
@@ -54,6 +58,10 @@ class AnalyticsEventCreate(BaseModel):
         if self.event_type in (EventType.RECOMMENDATION_IMPRESSION, EventType.RECOMMENDATION_CLICK):
             if not self.article_id or not self.recommendation_id:
                 raise ValueError("recommendation events require article_id and recommendation_id")
+        if self.event_type == EventType.AGENT_FEEDBACK:
+            rating = (self.metadata or {}).get("rating")
+            if rating not in AGENT_FEEDBACK_RATINGS:
+                raise ValueError("agent_feedback requires metadata.rating in " + ", ".join(AGENT_FEEDBACK_RATINGS))
         return self
 
 

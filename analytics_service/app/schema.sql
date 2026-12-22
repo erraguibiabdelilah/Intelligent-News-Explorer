@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS analytics_events (
         'recommendation_click',
         'search',
         'profile_update',
-        'digest_generated'
+        'digest_generated',
+        'agent_feedback'
     )),
     timestamp TEXT NOT NULL CHECK (length(trim(timestamp)) > 0),
     article_id TEXT CHECK (article_id IS NULL OR length(trim(article_id)) > 0),

@@ -51,3 +51,10 @@ class RecommendationsResponse(PeriodResponse):
     clicks: int
     ctr_percent: float
     by_article: list[RecommendationArticleCTR]
+
+
+class AgentFeedbackResponse(PeriodResponse):
+    useful: int
+    not_useful: int
+    total: int
+    satisfaction_percent: float
