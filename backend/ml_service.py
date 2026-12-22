@@ -11,7 +11,10 @@ from pathlib import Path
 import nltk
 
 BACKEND_DIR = Path(__file__).resolve().parent
-ML_ROOT = Path(os.getenv("ML_ROOT", BACKEND_DIR.parent / "erraguibi_repo" / "ml")).resolve()
+# Dépôt du groupe : backend/ et ml/ sont voisins ; ancienne copie locale : ../erraguibi_repo/ml.
+_DEFAULT_ML = next((p for p in (BACKEND_DIR.parent / "ml", BACKEND_DIR.parent / "erraguibi_repo" / "ml") if p.is_dir()),
+                   BACKEND_DIR.parent / "ml")
+ML_ROOT = Path(os.getenv("ML_ROOT", _DEFAULT_ML)).resolve()
 
 # Les ressources NLTK sont sur D: ; à déclarer avant d'importer le moteur.
 nltk.data.path.insert(0, str(BACKEND_DIR / "nltk_data"))

@@ -1,6 +1,6 @@
 # Backend — Intelligent News Explorer (M2)
 
-API REST FastAPI + agent de veille local (Ollama). Les modèles ML sont ceux de M1 (`../erraguibi_repo/ml`, lus sans modification).
+API REST FastAPI + agent de veille local (Ollama). Les modèles ML sont ceux de M1 (`../ml`, lus sans modification) et le service Analytics est celui de `../analytics_service`.
 
 ## Lancer
 

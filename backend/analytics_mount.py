@@ -9,7 +9,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = Path(os.getenv("ANALYTICS_ROOT", HERE.parent / "erraguibi_repo" / "analytics_service"))
+# Dépôt du groupe : backend/ et analytics_service/ sont voisins ; ancienne copie locale : ../erraguibi_repo/.
+_DEFAULT_ROOT = next((p for p in (HERE.parent / "analytics_service", HERE.parent / "erraguibi_repo" / "analytics_service") if p.is_dir()),
+                     HERE.parent / "analytics_service")
+ROOT = Path(os.getenv("ANALYTICS_ROOT", _DEFAULT_ROOT))
 DB = Path(os.getenv("ANALYTICS_DB_PATH", HERE / "data" / "analytics.db"))
 
 if str(ROOT) not in sys.path:

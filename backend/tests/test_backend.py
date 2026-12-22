@@ -6,6 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
+(HERE / ".pip_tmp").mkdir(exist_ok=True)  # dossier temporaire local (ignoré par git)
 TMP = Path(tempfile.mkdtemp(dir=HERE / ".pip_tmp"))
 os.environ["AGENT_JOURNAL"] = str(TMP / "journal.jsonl")
 os.environ["ANALYTICS_DB_PATH"] = str(TMP / "analytics.db")
