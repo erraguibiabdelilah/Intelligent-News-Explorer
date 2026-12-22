@@ -575,6 +575,12 @@ a { color: inherit; }
 .press-article__detail { display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; padding: 0; border: 0; color: #28765f; background: transparent; font-size: 7px; font-weight: 700; }
 .press-article__detail:hover { text-decoration: underline; }
 .press-article__detail svg { width: 12px; height: 12px; }
+.press-review-feedback { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 12px; border: 1px solid #dfe5e1; border-radius: 8px; background: #fff; font-size: 8px; color: #33423b; }
+.press-review-feedback span { flex: 1; }
+.press-review-feedback button { padding: 4px 10px; border: 1px solid #cdd7d1; border-radius: 6px; background: #f6f8f6; color: #1f2d26; font: inherit; cursor: pointer; }
+.press-review-feedback button:hover:not(:disabled) { background: #e9f1ec; }
+.press-review-feedback button[aria-pressed="true"] { background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
+.press-review-feedback button:disabled { cursor: default; opacity: .75; }
 .press-results-disclaimer { display: flex; align-items: center; gap: 7px; margin-top: 12px; color: #8e9a95; font-size: 7px; line-height: 1.5; }
 .press-results-disclaimer .demo-note__icon { width: 14px; height: 14px; }
 

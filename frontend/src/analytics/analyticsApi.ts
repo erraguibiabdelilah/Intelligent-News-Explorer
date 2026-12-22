@@ -41,6 +41,13 @@ export interface RecommendationMetrics extends AnalyticsPeriod {
   by_article: RecommendationArticleCTR[]
 }
 
+export interface AgentFeedbackMetrics extends AnalyticsPeriod {
+  useful: number
+  not_useful: number
+  total: number
+  satisfaction_percent: number
+}
+
 export interface AnalyticsDashboardData {
   overview: AnalyticsOverview
   popularArticles: PopularArticle[]
@@ -94,6 +101,24 @@ export class AnalyticsApi {
       popularArticles: parseItems(articleResponse, isPopularArticle, 'popular-articles'),
       popularCategories: parseItems(categoryResponse, isPopularCategory, 'popular-categories'),
       recommendations: parseRecommendations(recommendations),
+    }
+  }
+
+  /** Évaluations « utile / pas utile » de l'agent LLM. Facultatif : renvoie null si le service ne l'expose pas. */
+  async getAgentFeedback(range: AnalyticsDateRange = {}): Promise<AgentFeedbackMetrics | null> {
+    if (!this.baseUrl) return null
+    const query = new URLSearchParams()
+    if (range.startDate) query.set('start_date', range.startDate)
+    if (range.endDate) query.set('end_date', range.endDate)
+    const suffix = query.size > 0 ? `?${query.toString()}` : ''
+    try {
+      const value = await this.get<unknown>(`/api/analytics/agent-feedback${suffix}`)
+      if (!isRecord(value)
+        || !isNonNegativeInteger(value.useful) || !isNonNegativeInteger(value.not_useful)
+        || !isNonNegativeInteger(value.total) || !isPercentage(value.satisfaction_percent)) return null
+      return value as unknown as AgentFeedbackMetrics
+    } catch {
+      return null
     }
   }
 

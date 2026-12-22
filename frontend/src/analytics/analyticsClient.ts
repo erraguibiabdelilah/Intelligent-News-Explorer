@@ -11,6 +11,7 @@ export type AnalyticsEventType =
   | 'search'
   | 'profile_update'
   | 'digest_generated'
+  | 'agent_feedback'
 
 export type AnalyticsCategory = 'World' | 'Sports' | 'Business' | 'Sci/Tech'
 

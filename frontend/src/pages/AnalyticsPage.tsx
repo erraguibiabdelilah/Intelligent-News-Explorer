@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { analyticsApi } from '../analytics/tracking'
-import type { AnalyticsDashboardData, AnalyticsDateRange, PopularArticle } from '../analytics/analyticsApi'
+import type { AgentFeedbackMetrics, AnalyticsDashboardData, AnalyticsDateRange, PopularArticle } from '../analytics/analyticsApi'
 import { demoArticles } from '../data/demoArticles'
 
 const demoArticlesById = new Map(demoArticles.map((article) => [article.id, article]))
@@ -12,11 +12,15 @@ export function AnalyticsPage() {
   const [appliedRange, setAppliedRange] = useState<AnalyticsDateRange>({})
   const [retryCount, setRetryCount] = useState(0)
   const [data, setData] = useState<AnalyticsDashboardData | null>(null)
+  const [agentFeedback, setAgentFeedback] = useState<AgentFeedbackMetrics | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let isCurrentRequest = true
+    void analyticsApi.getAgentFeedback(appliedRange).then((feedback) => {
+      if (isCurrentRequest) setAgentFeedback(feedback)
+    })
     void analyticsApi.getDashboard(appliedRange).then((result) => {
       if (!isCurrentRequest) return
       setData(result)
@@ -97,6 +101,7 @@ export function AnalyticsPage() {
             <KpiCard label="Impressions" value={data.recommendations.impressions} caption="recommandations visibles" icon={<ImpressionIcon />} tone="green" />
             <KpiCard label="Clics recommandation" value={data.recommendations.clicks} caption="clics appariés aux impressions" icon={<ClickIcon />} tone="rose" />
             <KpiCard label="CTR recommandations" value={`${formatNumber(data.recommendations.ctr_percent)} %`} caption="clics ÷ impressions × 100" icon={<PercentIcon />} tone="purple" />
+            {agentFeedback && <KpiCard label="Satisfaction agent" value={agentFeedback.total ? `${formatNumber(agentFeedback.satisfaction_percent)} %` : '—'} caption={`${agentFeedback.useful} utile · ${agentFeedback.not_useful} pas utile`} icon={<ActivityIcon />} tone="green" />}
           </section>
 
           {data.overview.recorded_events === 0 ? (

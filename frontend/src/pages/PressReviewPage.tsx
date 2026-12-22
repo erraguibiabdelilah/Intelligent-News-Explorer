@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArticleDetailPanel } from '../components/ArticleDetailPanel'
 import { articleCategories, type Article, type ArticleCategory } from '../types/article'
 import { useUserProfile } from '../hooks/useUserProfile'
-import { generatePressReview } from '../services/pressReviewService'
+import { generatePressReview, pressReviewMode } from '../services/pressReviewService'
 import type { PressReview } from '../types/pressReview'
 import { trackEvent } from '../analytics/tracking'
 
@@ -16,6 +16,7 @@ export function PressReviewPage() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null)
+  const [rating, setRating] = useState<'useful' | 'not_useful' | null>(null)
   const selectedCategories = categoryOverride ?? interests
 
   function toggleCategory(category: ArticleCategory) {
@@ -32,6 +33,7 @@ export function PressReviewPage() {
     event.preventDefault()
     setIsGenerating(true)
     setError(null)
+    setRating(null)
 
     try {
       const nextReview = await generatePressReview({
@@ -47,7 +49,7 @@ export function PressReviewPage() {
           date_from: dateFrom || null,
           date_to: dateTo || null,
           article_count: nextReview.sections.reduce((total, section) => total + section.articles.length, 0),
-          content_mode: 'demo',
+          content_mode: pressReviewMode === 'api' ? 'real' : 'demo',
         },
       })
     } catch (generationError) {
@@ -60,13 +62,21 @@ export function PressReviewPage() {
     }
   }
 
+  function handleRating(value: 'useful' | 'not_useful') {
+    if (!review || rating) return
+    setRating(value)
+    void trackEvent('agent_feedback', {
+      metadata: { rating: value, request_id: review.requestId ?? null, source: 'press-review', content_mode: 'real' },
+    })
+  }
+
   return (
     <div className="press-review-page">
       <div className="press-review-heading">
         <div>
           <div className="analytics-eyebrow"><span className="eyebrow-line" /> VOTRE RENDEZ-VOUS D’ACTUALITÉ</div>
           <h1>Revue de <span>presse</span></h1>
-          <p>Rassemblez les articles de démonstration qui correspondent à vos centres d’intérêt.</p>
+          <p>{pressReviewMode === 'api' ? 'Rassemblez les articles du corpus AG News qui correspondent à vos centres d’intérêt.' : 'Rassemblez les articles de démonstration qui correspondent à vos centres d’intérêt.'}</p>
         </div>
         <div className="press-review-mark" aria-hidden="true"><NewspaperIcon /></div>
       </div>
@@ -77,7 +87,7 @@ export function PressReviewPage() {
             <div className="section-kicker">PERSONNALISER LA SÉLECTION</div>
             <h2>Préparer ma revue</h2>
           </div>
-          <span className="press-review-sample-note">Données fictives</span>
+          <span className="press-review-sample-note">{pressReviewMode === 'api' ? 'Corpus AG News' : 'Données fictives'}</span>
         </div>
 
         {profileError && (
@@ -120,7 +130,7 @@ export function PressReviewPage() {
         </div>
 
         <div className="press-review-form__footer">
-          <span className="press-review-form__hint"><LockIcon /> Génération locale à partir des résumés disponibles, sans IA.</span>
+          <span className="press-review-form__hint"><LockIcon /> {pressReviewMode === 'api' ? 'Résumés générés par un LLM local : comptez environ 10 s par article. Les dates ne sont pas utilisées (corpus sans date).' : 'Génération locale à partir des résumés disponibles, sans IA.'}</span>
           <button className="generate-review-button" type="submit" disabled={isGenerating}>
             {isGenerating ? <><SpinnerIcon /> Génération…</> : <><SparkleIcon /> {review ? 'Générer une nouvelle revue' : 'Générer ma revue'}</>}
           </button>
@@ -138,7 +148,7 @@ export function PressReviewPage() {
         <section className="press-review-loading" role="status" aria-live="polite">
           <SpinnerIcon />
           <h2>Votre revue se prépare</h2>
-          <p>Nous organisons les articles fictifs selon vos critères.</p>
+          <p>{pressReviewMode === 'api' ? 'Le modèle local résume les articles, cela peut prendre une minute.' : 'Nous organisons les articles fictifs selon vos critères.'}</p>
           <div className="review-skeleton"><i /><i /><i /></div>
         </section>
       ) : review ? (
@@ -150,7 +160,7 @@ export function PressReviewPage() {
                 <h2 id="press-results-heading">Votre revue de presse</h2>
                 <p>{review.sections.reduce((sum, section) => sum + section.articles.length, 0)} articles · Générée le {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(review.generatedAt))}</p>
               </div>
-              <span className="press-results-tag"><span /> REVUE DE DÉMO</span>
+              <span className="press-results-tag"><span /> {pressReviewMode === 'api' ? 'REVUE LLM LOCALE' : 'REVUE DE DÉMO'}</span>
             </div>
             {review.sections.map((section) => (
               <section className="press-category-section" key={section.category} aria-labelledby={`press-category-${categorySlug(section.category)}`}>
@@ -163,17 +173,24 @@ export function PressReviewPage() {
                   {section.articles.map((article) => (
                     <article className="press-article" key={article.id}>
                       <div className="press-article__body">
-                        <div className="press-article__meta"><span>{article.source}</span><span>·</span><time dateTime={article.publishedAt}>{formatArticleDate(article.publishedAt)}</time></div>
+                        <div className="press-article__meta"><span>{article.source}</span>{article.publishedAt && <><span>·</span><time dateTime={article.publishedAt}>{formatArticleDate(article.publishedAt)}</time></>}</div>
                         <h4>{article.title}</h4>
                         <p>{article.summary}</p>
-                        <button className="press-article__detail" type="button" onClick={() => setSelectedArticle(article)}>Consulter l’article <ArrowIcon /></button>
+                        {article.publishedAt && <button className="press-article__detail" type="button" onClick={() => setSelectedArticle(article)}>Consulter l’article <ArrowIcon /></button>}
                       </div>
                     </article>
                   ))}
                 </div>
               </section>
             ))}
-            <div className="press-results-disclaimer"><span className="demo-note__icon">i</span> Cette revue rassemble uniquement des résumés fictifs disponibles dans la démonstration. Aucun texte de synthèse généré par un LLM n’est présenté.</div>
+            {pressReviewMode === 'api' && (
+              <div className="press-review-feedback" role="group" aria-label="Évaluer la revue">
+                <span>{rating ? 'Merci pour votre évaluation.' : 'Cette revue vous est-elle utile ?'}</span>
+                <button type="button" disabled={rating !== null} aria-pressed={rating === 'useful'} onClick={() => handleRating('useful')}>👍 Utile</button>
+                <button type="button" disabled={rating !== null} aria-pressed={rating === 'not_useful'} onClick={() => handleRating('not_useful')}>👎 Pas utile</button>
+              </div>
+            )}
+            <div className="press-results-disclaimer"><span className="demo-note__icon">i</span> {pressReviewMode === 'api' ? 'Résumés générés localement par un LLM (Ollama) à partir du titre et de la description des articles AG News, un corpus historique sans date. Chaque résumé garde l’identifiant de son article source.' : 'Cette revue rassemble uniquement des résumés fictifs disponibles dans la démonstration. Aucun texte de synthèse généré par un LLM n’est présenté.'}</div>
           </section>
         ) : (
           <section className="press-review-empty" role="status">

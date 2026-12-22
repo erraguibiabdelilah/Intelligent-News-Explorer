@@ -51,6 +51,7 @@ test('sends every supported event using the API event names', async () => {
     ['search', { metadata: { query: 'news' } }],
     ['profile_update', { metadata: { category_ids: ['World'] } }],
     ['digest_generated', { metadata: { data_mode: 'demo' } }],
+    ['agent_feedback', { metadata: { rating: 'useful' } }],
   ]
   for (const [eventType, details] of events) await client.track(eventType, details)
   assert.deepEqual(requests.map(({ body }) => body.event_type), events.map(([eventType]) => eventType))
